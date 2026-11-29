@@ -84,7 +84,7 @@
                 </button>
                 <button onclick="switchViewMode('admin')" id="tabAdminMode"
                     class="px-3 py-1 rounded-full font-semibold bg-white/10 hover:bg-white/20 text-stone-200 transition flex items-center gap-1">
-                    <i data-lucide="lock" class="w-3.5 h-3.5"></i> หน้าผู้สร้าง (Admin)
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i> ห้องลับ
                 </button>
             </div>
         </div>
@@ -142,7 +142,7 @@
         </div>
 
         <!-- ========================================================= -->
-        <!-- 2. หน้าผู้สร้างห้อง (ADMIN PANEL - รักษาความลับ 100%)        -->
+        <!-- 2. หน้าห้องควบคุม (ADMIN PANEL - รักษาความลับ 100%)        -->
         <!-- ========================================================= -->
         <div id="adminView" class="hidden space-y-5 fade-in">
 
@@ -157,13 +157,14 @@
                 </div>
 
                 <input type="tel" maxlength="4" id="adminLoginPinInput" placeholder="• • • •"
+                    onkeydown="if(event.key==='Enter') unlockAdminView()"
                     class="w-48 mx-auto block text-center text-3xl font-bold tracking-[0.4em] py-4 rounded-2xl bg-cream border-2 border-stone-300 focus:outline-none focus:border-charcoal">
 
                 <p id="adminLoginError" class="text-base text-red-600 font-semibold hidden">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่</p>
 
                 <button onclick="unlockAdminView()"
                     class="w-full py-4 rounded-2xl bg-charcoal hover:bg-black text-white text-lg font-bold transition">
-                    เข้าสู่หน้าผู้สร้างห้อง
+                    เข้าสู่ห้องควบคุม
                 </button>
             </section>
 
@@ -220,14 +221,10 @@
                         </p>
                     </div>
 
-                    <!-- ปุ่มโหลดตัวอย่าง / ล้างข้อมูลเริ่มใหม่ 0 คน -->
-                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100">
-                        <button onclick="confirmLoadDemoData()"
-                            class="py-3 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
-                            <i data-lucide="users-round" class="w-4 h-4"></i> โหลดตัวอย่าง (10 คน)
-                        </button>
+                    <!-- ปุ่มล้างข้อมูลเริ่มใหม่ 0 คน -->
+                    <div class="pt-2 border-t border-stone-100">
                         <button onclick="confirmClearAllData()"
-                            class="py-3 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
+                            class="w-full py-3 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
                             <i data-lucide="trash-2" class="w-4 h-4"></i> ล้างข้อมูล (เริ่ม 0 คน)
                         </button>
                     </div>
@@ -676,9 +673,10 @@
 
     <script>
         // =========================================================================
-        // 1. DATA MODEL, MYSTERY PHRASES & 10 CLUE DEMO PARTICIPANTS
+        // 1. DATA MODEL & MYSTERY PHRASES (เริ่มห้องเปล่า 0 คน + 8888)
         // =========================================================================
-        const STORAGE_KEY = 'family_secret_santa_v5_wishphoto';
+        const STORAGE_KEY = 'family_secret_santa_v6_2514';
+        const ADMIN_PIN_CODE = '8888';
 
         // ชุดคำสุ่มแทน "ซานต้าปริศนา" สำหรับคนที่เลือกโหมดอยากบอกใบ้
         const MYSTERY_PHRASES = [
@@ -720,34 +718,20 @@
             return `${d} ${m} ${hh}:${mm}`;
         }
 
-        // ตัวอย่างแบบใบ้คำ 10 คน (คละบ้าน 1-5 บ้านละ 2 คน เพื่อให้สุ่มง่ายและไม่ติดบ้านเดียวกัน)
         function getDemoParticipants() {
-            return [
-                { id: 'c1', name: 'คนที่ 1', pin: '1111', revealMode: 'clue', wishlist: 'ผ้าคลุมไหล่นุ่มๆ สีครีม', wishlistPhoto: '', clue: 'ตื่นเช้าที่สุดในบ้าน ชอบจิบชาอุ่นๆ ก่อนใคร', assignedMysteryPhrase: '', houseNumber: 1, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c2', name: 'คนที่ 2', pin: '1111', revealMode: 'clue', wishlist: 'แก้วเก็บความเย็นใบใหญ่', wishlistPhoto: '', clue: 'ชอบเล่าเรื่องเก่าๆ สนุกๆ ตอนกินข้าวเย็น', assignedMysteryPhrase: '', houseNumber: 1, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c3', name: 'คนที่ 3', pin: '1111', revealMode: 'clue', wishlist: 'กระเป๋าผ้าใบใหญ่ หรือร่มพับ', wishlistPhoto: '', clue: 'เดินตลาดเก่งที่สุด ต่อราคาเก่งเป็นอันดับหนึ่ง', assignedMysteryPhrase: '', houseNumber: 2, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c4', name: 'คนที่ 4', pin: '1111', revealMode: 'clue', wishlist: 'ไฟฉายพกพา หรืออุปกรณ์ช่าง', wishlistPhoto: '', clue: 'ของพังในบ้านเมื่อไหร่ หยิบกล่องเครื่องมือมาซ่อมเองตลอด', assignedMysteryPhrase: '', houseNumber: 2, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c5', name: 'คนที่ 5', pin: '1111', revealMode: 'clue', wishlist: 'ครีมทามือหอมๆ', wishlistPhoto: '', clue: 'ชอบปลูกต้นไม้ใบเขียวเรียงเต็มระเบียง', assignedMysteryPhrase: '', houseNumber: 3, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c6', name: 'คนที่ 6', pin: '1111', revealMode: 'clue', wishlist: 'หูฟังไร้สาย หรือพาวเวอร์แบงก์', wishlistPhoto: '', clue: 'นั่งหน้าจอได้ทั้งวัน ดื่มชาเขียวเย็นทุกบ่าย', assignedMysteryPhrase: '', houseNumber: 3, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c7', name: 'คนที่ 7', pin: '1111', revealMode: 'clue', wishlist: 'หมอนรองคอ หรือน้ำหอมกลิ่นสะอาด', wishlistPhoto: '', clue: 'ขับรถพาไปเที่ยวไกลๆ ได้แบบไม่มีบ่น', assignedMysteryPhrase: '', houseNumber: 4, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c8', name: 'คนที่ 8', pin: '1111', revealMode: 'clue', wishlist: 'สมุดโน้ตปกแข็ง หรือปากกาดีๆ', wishlistPhoto: '', clue: 'จดทุกอย่างละเอียดยิบ จำวันสำคัญได้แม่นที่สุด', assignedMysteryPhrase: '', houseNumber: 4, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c9', name: 'คนที่ 9', pin: '1111', revealMode: 'clue', wishlist: 'ขนมอร่อยๆ หรือสกินแคร์', wishlistPhoto: '', clue: 'หัวเราะดังที่สุดในวง และชอบถ่ายรูปเก็บโมเมนต์', assignedMysteryPhrase: '', houseNumber: 5, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
-                { id: 'c10', name: 'คนที่ 10', pin: '1111', revealMode: 'clue', wishlist: 'เสื้อฮู้ด หรือของจุกจิกน่ารัก', wishlistPhoto: '', clue: 'น้องเล็กสายชิล กินง่ายอยู่ง่าย ชอบของนุ่มฟู', assignedMysteryPhrase: '', houseNumber: 5, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false }
-            ];
+            return [];
         }
 
-        function getInitialState(withDemo = true) {
+        function getInitialState(withDemo = false) {
             return {
-                adminPin: '2514',
+                adminPin: ADMIN_PIN_CODE,
                 isDrawn: false,
                 drawRoundCount: 0,
-                participants: withDemo ? getDemoParticipants() : [],
+                participants: [],
                 logs: [
                     {
                         time: formatNowTimestamp(),
-                        text: withDemo
-                            ? 'เริ่มต้นห้องจับฉลาก (โหลดตัวอย่างแบบใบ้คำ 10 คน)'
-                            : 'สร้างห้องจับฉลากใหม่เรียบร้อย (0 คน)'
+                        text: 'สร้างห้องจับฉลากใหม่เรียบร้อย (0 คน)'
                     }
                 ]
             };
@@ -763,15 +747,20 @@
         function loadState() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) return JSON.parse(raw);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    parsed.adminPin = ADMIN_PIN_CODE;
+                    return parsed;
+                }
             } catch (e) {}
-            const initial = getInitialState(true);
+            const initial = getInitialState(false);
             saveState(initial);
             return initial;
         }
 
         function saveState(newState = appState) {
             appState = newState;
+            appState.adminPin = ADMIN_PIN_CODE;
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
             } catch (e) {
@@ -1368,7 +1357,7 @@
             appendSystemLog(`"${user.name}" ส่งคำขอลืมรหัส PIN`);
             document.getElementById('btnForgotPin').classList.add('hidden');
             document.getElementById('forgotPinSentMsg').classList.remove('hidden');
-            showToast('ส่งคำขอรีเซ็ต PIN ไปที่หน้าผู้สร้างห้องแล้ว');
+            showToast('ส่งคำขอรีเซ็ต PIN ไปที่ห้องควบคุมแล้ว');
         }
 
         function saveNewUserPin() {
@@ -1479,7 +1468,7 @@
         // =========================================================================
         function unlockAdminView() {
             const pin = document.getElementById('adminLoginPinInput').value.trim();
-            if (pin !== appState.adminPin) {
+            if (pin !== ADMIN_PIN_CODE) {
                 document.getElementById('adminLoginError').classList.remove('hidden');
                 return;
             }
@@ -1834,13 +1823,13 @@
         }
 
         function confirmLoadDemoData() {
-            document.getElementById('confirmModalTitle').textContent = 'โหลดตัวอย่างแบบใบ้คำ 10 คน?';
-            document.getElementById('confirmModalDesc').textContent = 'ข้อมูลปัจจุบันจะถูกแทนที่ด้วยตัวอย่างแบบใบ้คำ 10 คน เพื่อทดสอบระบบ';
+            document.getElementById('confirmModalTitle').textContent = 'เริ่มห้องใหม่ (0 คน)?';
+            document.getElementById('confirmModalDesc').textContent = 'ข้อมูลปัจจุบันจะถูกล้างและเริ่มต้นห้องใหม่ตั้งแต่ 0 คน';
             document.getElementById('confirmModalYesBtn').onclick = () => {
-                saveState(getInitialState(true));
+                saveState(getInitialState(false));
                 closeModal('confirmActionModal');
                 renderAdminView();
-                showToast('โหลดตัวอย่างแบบใบ้คำ 10 คนเรียบร้อย');
+                showToast('เริ่มห้องใหม่ 0 คนเรียบร้อย');
             };
             openModal('confirmActionModal');
         }
