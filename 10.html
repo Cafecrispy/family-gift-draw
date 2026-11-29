@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>จับฉลากของขวัญครอบครัว</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt (ฟอนต์ไทยอ่านง่าย สบายตา เหมาะกับทุกวัย) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- html2canvas สำหรับบันทึกรูปภาพผลจับฉลากลงมือถือ -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: '#FDFBF7',
+                        sand: '#F3EFE6',
+                        terracotta: '#D9633B',
+                        terracottaDark: '#B84E2A',
+                        sage: '#3E7B54',
+                        sageLight: '#EBF4EE',
+                        charcoal: '#1F2937',
+                        slateText: '#4B5563'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #1F2937;
+            font-size: 18px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 99, 59, 0.35); }
+            50% { transform: scale(1.03); box-shadow: 0 0 0 12px rgba(217, 99, 59, 0); }
+        }
+        @keyframes suspenseShake {
+            0%, 100% { transform: translateX(0) rotate(0deg); }
+            20% { transform: translateX(-6px) rotate(-1.5deg); }
+            40% { transform: translateX(6px) rotate(1.5deg); }
+            60% { transform: translateX(-4px) rotate(-1deg); }
+            80% { transform: translateX(4px) rotate(1deg); }
+        }
+        .roulette-active {
+            animation: pulseGlow 0.55s infinite;
+        }
+        .suspense-shake {
+            animation: suspenseShake 0.16s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between selection:bg-terracotta/20 pb-14">
+
+    <!-- แถบสลับโหมดด้านบนสุดบางๆ (ไม่รกตา) -->
+    <header class="w-full bg-stone-900/95 text-white px-3 py-1.5 text-xs sticky top-0 z-40 shadow-xs">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <span class="text-stone-400 font-medium">โหมดหน้าจอ:</span>
+            <div class="flex items-center gap-1.5">
+                <button onclick="switchViewMode('guest')" id="tabGuestMode"
+                    class="px-3 py-1 rounded-full font-semibold bg-terracotta text-white transition">
+                    มุมมองครอบครัว
+                </button>
+                <button onclick="switchViewMode('admin')" id="tabAdminMode"
+                    class="px-3 py-1 rounded-full font-semibold bg-white/10 hover:bg-white/20 text-stone-200 transition flex items-center gap-1">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i> หน้าผู้สร้าง (Admin)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-lg px-4 pt-6 flex-1 flex flex-col space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- 1. มุมมองครอบครัว (คลีนๆ ตามแบบที่กำหนด)                  -->
+        <!-- ========================================================= -->
+        <div id="guestView" class="space-y-6 fade-in">
+
+            <!-- ปุ่มลงชื่อเข้าร่วมจับฉลาก (แสดงเมื่อแอดมินยังไม่กดสุ่ม) -->
+            <section id="registerActionSection" class="text-center space-y-2.5 pt-1">
+                <button onclick="openRegisterChoiceModal()"
+                    class="w-full py-5 px-6 rounded-full bg-terracotta hover:bg-terracottaDark text-white shadow-md transition active:scale-[0.98] flex items-center justify-center gap-3">
+                    <i data-lucide="user-plus" class="w-7 h-7 stroke-[2.5]"></i>
+                    <span class="text-xl sm:text-2xl font-bold">ลงชื่อเข้าร่วมจับฉลาก</span>
+                </button>
+                <p class="text-sm sm:text-base text-slateText">
+                    *กดลงชื่อและตั้งรหัส PIN 4 หลักไว้ก่อนแอดมินกดสุ่ม (แตะชื่อตัวเองเพื่อแก้ไขข้อมูลได้)
+                </p>
+            </section>
+
+            <!-- แถบแจ้งเตือนเมื่อแอดมินกดสุ่มจับฉลากแล้ว -->
+            <section id="drawInstructionSection" class="hidden bg-sage text-white rounded-3xl p-5 shadow-sm space-y-1.5">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="list-checks" class="w-7 h-7 shrink-0"></i>
+                    <h2 class="text-xl font-bold">เปิดรายชื่อได้แล้ว!</h2>
+                </div>
+                <p class="text-base text-white/95 leading-relaxed">
+                    แตะที่ <strong>"ชื่อของคุณ"</strong> ด้านล่าง แล้วใส่รหัส PIN 4 หลักเพื่อเปิดดูผลจับฉลาก
+                </p>
+            </section>
+
+            <!-- กล่องรายชื่อสมาชิกในครอบครัว -->
+            <section class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200/90 space-y-4">
+                <div class="flex items-center justify-between border-b border-stone-100 pb-3.5">
+                    <h2 class="text-xl font-bold text-charcoal flex items-center gap-2.5">
+                        <i data-lucide="users" class="w-6 h-6 text-sage stroke-[2.5]"></i>
+                        <span>สมาชิกในครอบครัว</span>
+                    </h2>
+                    <span id="participantCountLabel" class="px-4 py-1 rounded-full bg-sand text-charcoal font-bold text-base">
+                        0 คน
+                    </span>
+                </div>
+
+                <!-- รายชื่อสมาชิก -->
+                <div id="guestParticipantList" class="space-y-3">
+                    <!-- เติมข้อมูลผ่าน JS -->
+                </div>
+            </section>
+
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 2. หน้าผู้สร้างห้อง (ADMIN PANEL - รักษาความลับ 100%)        -->
+        <!-- ========================================================= -->
+        <div id="adminView" class="hidden space-y-5 fade-in">
+
+            <!-- กล่องใส่ Admin PIN -->
+            <section id="adminLoginBox" class="bg-white rounded-3xl p-6 shadow-xs border border-stone-200 text-center space-y-5">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-charcoal text-white flex items-center justify-center">
+                    <i data-lucide="shield-check" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h2 class="text-2xl font-bold text-charcoal">หน้าผู้สร้างห้อง (Admin)</h2>
+                    <p class="text-base text-slateText mt-1">ใส่รหัส Admin PIN 4 หลักเพื่อเข้าจัดการ</p>
+                    <p class="text-sm text-terracotta mt-1 font-semibold">(รหัสทดสอบคือ: 1234)</p>
+                </div>
+
+                <input type="tel" maxlength="4" id="adminLoginPinInput" placeholder="• • • •"
+                    class="w-48 mx-auto block text-center text-3xl font-bold tracking-[0.4em] py-4 rounded-2xl bg-cream border-2 border-stone-300 focus:outline-none focus:border-charcoal">
+
+                <p id="adminLoginError" class="text-base text-red-600 font-semibold hidden">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่</p>
+
+                <button onclick="unlockAdminView()"
+                    class="w-full py-4 rounded-2xl bg-charcoal hover:bg-black text-white text-lg font-bold transition">
+                    เข้าสู่หน้าผู้สร้างห้อง
+                </button>
+            </section>
+
+            <!-- เนื้อหาควบคุมของ Admin -->
+            <div id="adminDashboardContent" class="hidden space-y-5">
+
+                <!-- แจ้งเตือนรักษาความลับ 100% -->
+                <div class="bg-sageLight border border-sage/30 rounded-3xl p-4 flex items-center gap-3.5">
+                    <i data-lucide="eye-off" class="w-7 h-7 text-sage shrink-0"></i>
+                    <p class="text-sm text-charcoal leading-relaxed">
+                        <strong>รักษาความลับ 100%:</strong> หน้าจอนี้และประวัติ Log จะไม่แสดงผลว่าใครจับได้ใคร และไม่บอกรูปแบบการลงชื่อ คำใบ้ รูปภาพ หรือของขวัญของใคร เพื่อให้คุณร่วมลุ้นเปิดรายชื่อได้เหมือนทุกคน
+                    </p>
+                </div>
+
+                <!-- คำขอรีเซ็ตรหัส PIN (ถ้ามี) -->
+                <div id="adminPinResetRequestsBox" class="hidden bg-amber-50 border-2 border-amber-300 rounded-3xl p-5 space-y-3">
+                    <h3 class="text-lg font-bold text-amber-900 flex items-center gap-2">
+                        <i data-lucide="bell-ring" class="w-6 h-6 text-amber-600"></i>
+                        <span>มีสมาชิกแจ้ง "ลืมรหัส PIN"</span>
+                    </h3>
+                    <div id="pinResetRequestsList" class="space-y-2.5"></div>
+                </div>
+
+                <!-- ปุ่มควบคุมหลัก -->
+                <section class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200 space-y-3.5">
+                    <h3 class="text-lg font-bold text-charcoal">ควบคุมห้องจับฉลาก</h3>
+
+                    <button onclick="copyFamilyLink()"
+                        class="w-full py-4 px-4 rounded-2xl bg-cream hover:bg-sand border border-stone-300 text-charcoal font-bold text-base flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                        <i data-lucide="link" class="w-5 h-5 text-terracotta"></i>
+                        <span>ก๊อปปี้ลิงก์ห้องส่งเข้ากลุ่ม LINE</span>
+                    </button>
+
+                    <!-- ปุ่มสุ่มจับฉลากให้ทุกคน -->
+                    <div id="adminDrawAllWrapper" class="pt-1">
+                        <button onclick="executeDrawAllParticipants()"
+                            class="w-full py-4 px-4 rounded-2xl bg-sage hover:bg-emerald-800 text-white font-bold text-lg shadow-xs flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                            <i data-lucide="shuffle" class="w-6 h-6"></i>
+                            <span>สุ่มจับฉลากให้ทุกคน</span>
+                        </button>
+                        <p class="text-xs text-slateText text-center mt-1.5">
+                            *ตรวจสอบหมายเลขบ้านด้านล่างให้เรียบร้อยก่อนกดสุ่ม
+                        </p>
+                    </div>
+
+                    <!-- แบนเนอร์หลังสุ่มแล้ว -->
+                    <div id="adminAlreadyDrawnBanner" class="hidden bg-sageLight border border-sage/30 rounded-2xl p-3.5 text-center space-y-1">
+                        <p class="text-base font-bold text-sage flex items-center justify-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                            <span>สุ่มจับคู่ให้ทุกคนเรียบร้อยแล้ว</span>
+                        </p>
+                        <p class="text-xs text-slateText">
+                            ทุกคนสามารถแตะชื่อตัวเองในหน้า "มุมมองครอบครัว" เพื่อเปิดรายชื่อได้ทันที
+                        </p>
+                    </div>
+
+                    <!-- ปุ่มโหลดตัวอย่าง / ล้างข้อมูลเริ่มใหม่ 0 คน -->
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100">
+                        <button onclick="confirmLoadDemoData()"
+                            class="py-3 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-charcoal text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
+                            <i data-lucide="users-round" class="w-4 h-4"></i> โหลดตัวอย่าง (10 คน)
+                        </button>
+                        <button onclick="confirmClearAllData()"
+                            class="py-3 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i> ล้างข้อมูล (เริ่ม 0 คน)
+                        </button>
+                    </div>
+                </section>
+
+                <!-- เพิ่มสมาชิกทีหลัง (Late Join) -->
+                <section class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200 space-y-3.5">
+                    <div>
+                        <h3 class="text-lg font-bold text-charcoal flex items-center gap-2">
+                            <i data-lucide="user-plus" class="w-5 h-5 text-terracotta"></i>
+                            <span>เพิ่มสมาชิกทีหลัง (Late Join)</span>
+                        </h3>
+                        <p id="lateJoinSubtitle" class="text-sm text-slateText mt-0.5">
+                            เพิ่มรายชื่อสมาชิกใหม่เข้าห้องได้ทันที
+                        </p>
+                    </div>
+
+                    <div class="space-y-2.5">
+                        <input type="text" id="lateJoinNameInput" placeholder="ชื่อสมาชิกใหม่"
+                            class="w-full px-4 py-3 rounded-2xl bg-cream border border-stone-300 text-base focus:outline-none focus:border-terracotta">
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="tel" maxlength="4" id="lateJoinPinInput" placeholder="PIN 4 หลัก"
+                                class="w-full px-3.5 py-3 rounded-2xl bg-cream border border-stone-300 text-base focus:outline-none focus:border-terracotta">
+
+                            <input type="number" min="1" max="999" id="lateJoinHouseInput" placeholder="บ้านที่ (เว้นว่างได้)"
+                                class="w-full px-3.5 py-3 rounded-2xl bg-cream border border-stone-300 text-sm font-semibold text-charcoal focus:outline-none focus:border-terracotta">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="lateJoinModeSelect" onchange="toggleLateJoinClueField()"
+                                class="w-full px-3 py-3 rounded-2xl bg-cream border border-stone-300 text-sm font-semibold text-charcoal focus:outline-none focus:border-terracotta">
+                                <option value="name">แบบบอกชื่อเลย</option>
+                                <option value="clue">แบบอยากบอกใบ้</option>
+                            </select>
+
+                            <input type="text" id="lateJoinWishlistInput" placeholder="ข้อความหรือลิงก์ของขวัญ"
+                                class="w-full px-3.5 py-3 rounded-2xl bg-cream border border-stone-300 text-sm focus:outline-none focus:border-terracotta">
+                        </div>
+
+                        <!-- แนบรูป (ไม่บังคับ) สำหรับ Late Join -->
+                        <div class="bg-cream border border-dashed border-stone-300 rounded-2xl p-3 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <label for="lateJoinPhotoInput"
+                                    class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-sand border border-stone-300 text-xs font-bold text-charcoal transition">
+                                    <i data-lucide="image-plus" class="w-4 h-4 text-terracotta"></i>
+                                    <span>แนบรูป (ไม่บังคับ)</span>
+                                </label>
+                                <input type="file" id="lateJoinPhotoInput" accept="image/*" class="hidden"
+                                    onchange="handlePhotoUpload(event, 'lateJoin')">
+                                <button type="button" id="lateJoinClearPhotoBtn" onclick="clearPhotoSelection('lateJoin')"
+                                    class="hidden text-xs font-semibold text-red-600 hover:underline">
+                                    ลบรูป
+                                </button>
+                            </div>
+                            <div id="lateJoinPhotoPreviewBox" class="hidden">
+                                <img id="lateJoinPhotoPreviewImg" src="" alt="ตัวอย่างรูปที่แนบ"
+                                    class="h-24 w-auto rounded-xl object-contain bg-white border border-stone-200 p-1">
+                            </div>
+                        </div>
+
+                        <input type="text" id="lateJoinClueInput" placeholder="คำใบ้เกี่ยวกับตัวเอง"
+                            class="hidden w-full px-4 py-3 rounded-2xl bg-purple-50 border border-purple-300 text-base focus:outline-none focus:border-purple-600">
+                    </div>
+
+                    <button onclick="addLateJoinParticipant()"
+                        class="w-full py-3.5 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white font-bold text-base transition active:scale-[0.99]">
+                        + เพิ่มรายชื่อเข้าห้อง
+                    </button>
+                </section>
+
+                <!-- จัดกลุ่มบ้านด้วยตัวเลขไม่จำกัด (House Number Exclusions) -->
+                <section class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200 space-y-4">
+                    <div>
+                        <h3 class="text-xl font-bold text-charcoal flex items-center gap-2">
+                            <i data-lucide="home" class="w-6 h-6 text-terracotta"></i>
+                            <span>จัดกลุ่มบ้าน (ห้ามจับได้บ้านเดียวกัน)</span>
+                        </h3>
+                        <p class="text-sm text-slateText mt-1 leading-relaxed">
+                            ระบุ <strong>"หมายเลขบ้าน"</strong> (เช่น บ้าน 1, บ้าน 2, ... ได้ไม่จำกัด) คนที่อยู่หมายเลขบ้านเดียวกันจะไม่จับได้กันเอง (เว้นว่างหรือ 0 = ไม่ระบุบ้าน)
+                        </p>
+                    </div>
+
+                    <div id="adminGroupManageList" class="space-y-2.5">
+                        <!-- เติมข้อมูลผ่าน JS -->
+                    </div>
+                </section>
+
+                <!-- บันทึกการทำงาน (System Log) -->
+                <section class="bg-white rounded-3xl p-5 shadow-xs border border-stone-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-bold text-charcoal flex items-center gap-2">
+                            <i data-lucide="scroll-text" class="w-5 h-5 text-slateText"></i>
+                            <span>บันทึกการทำงาน (System Log)</span>
+                        </h3>
+                        <span class="text-xs text-slateText bg-sand px-2.5 py-1 rounded-full font-medium">ปิดบังความลับ</span>
+                    </div>
+                    <div id="adminSystemLogList" class="bg-cream rounded-2xl p-3.5 border border-stone-200 max-h-60 overflow-y-auto space-y-2 text-sm">
+                        <!-- เติมรายการ Log ผ่าน JS -->
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODALS                                                    -->
+    <!-- ========================================================= -->
+
+    <!-- MODAL 1: ขั้นตอนที่ 1 เลือกฝั่งซ้าย-ขวา (บอกชื่อเลย vs อยากบอกใบ้) -->
+    <div id="registerChoiceModal" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 fade-in">
+            <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                <h3 class="text-xl font-bold text-charcoal">เลือกรูปแบบการลงชื่อ</h3>
+                <button onclick="closeModal('registerChoiceModal')" class="w-10 h-10 rounded-full bg-stone-100 text-charcoal flex items-center justify-center">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <p class="text-base text-slateText text-center">
+                คุณอยากให้คนที่จับได้คุณ รู้จักคุณแบบไหน?
+            </p>
+
+            <!-- ป็อปอัพซ้าย-ขวา ขนาดใหญ่กดง่าย -->
+            <div class="grid grid-cols-2 gap-3.5 pt-1">
+                <!-- ฝั่งซ้าย: บอกชื่อเลย -->
+                <button onclick="selectRegistrationMode('name')"
+                    class="p-5 rounded-3xl bg-cream hover:bg-terracotta/10 border-2 border-stone-200 hover:border-terracotta text-center flex flex-col items-center justify-between gap-3 transition active:scale-[0.98] min-h-[210px]">
+                    <div class="w-14 h-14 rounded-2xl bg-terracotta/15 text-terracotta flex items-center justify-center">
+                        <i data-lucide="user-check" class="w-8 h-8"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h4 class="text-xl font-bold text-charcoal">บอกชื่อเลย</h4>
+                        <p class="text-sm text-slateText leading-snug">
+                            คนที่จับได้จะเห็นชื่อทันที
+                        </p>
+                    </div>
+                    <span class="w-full py-2 rounded-xl bg-terracotta text-white text-sm font-bold">
+                        เลือกแบบนี้
+                    </span>
+                </button>
+
+                <!-- ฝั่งขวา: อยากบอกใบ้ (มีป้าย "แนะนำ" มุมขวาบน) -->
+                <button onclick="selectRegistrationMode('clue')"
+                    class="relative p-5 rounded-3xl bg-cream hover:bg-purple-50 border-2 border-stone-200 hover:border-purple-500 text-center flex flex-col items-center justify-between gap-3 transition active:scale-[0.98] min-h-[210px]">
+                    <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-purple-600 text-white text-xs font-bold shadow-xs">
+                        แนะนำ
+                    </span>
+                    <div class="w-14 h-14 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                        <i data-lucide="help-circle" class="w-8 h-8"></i>
+                    </div>
+                    <div class="space-y-1.5">
+                        <h4 class="text-xl font-bold text-charcoal">อยากบอกใบ้</h4>
+                        <p class="text-sm text-slateText leading-snug">
+                            ซ่อนชื่อจริงไว้ ให้ทายจากคำใบ้แทน
+                        </p>
+                    </div>
+                    <span class="w-full py-2 rounded-xl bg-purple-600 text-white text-sm font-bold">
+                        เลือกแบบนี้
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 2: ขั้นตอนที่ 2 ฟอร์มกรอกข้อมูลลงชื่อ / แก้ไขข้อมูล -->
+    <div id="registerFormModal" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 fade-in max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <button id="btnBackToChoice" onclick="backToChoiceModal()" title="ย้อนกลับ"
+                        class="w-10 h-10 rounded-full bg-stone-100 hover:bg-stone-200 text-charcoal flex items-center justify-center">
+                        <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h3 id="regFormTitle" class="text-xl font-bold text-charcoal">ลงชื่อเข้าร่วมจับฉลาก</h3>
+                        <span id="regFormModeTag" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-terracotta/15 text-terracotta">
+                            แบบบอกชื่อเลย
+                        </span>
+                    </div>
+                </div>
+                <button onclick="closeModal('registerFormModal')" class="w-10 h-10 rounded-full bg-stone-100 text-charcoal flex items-center justify-center">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- ปุ่มสลับโหมดกรณีเข้ามาแก้ไขข้อมูลตัวเอง -->
+            <div id="editModeSwitcherBox" class="hidden grid grid-cols-2 gap-2 bg-sand p-1.5 rounded-2xl">
+                <button type="button" id="btnSwitchEditName" onclick="switchEditRegistrationMode('name')"
+                    class="py-2 rounded-xl text-sm font-bold transition">
+                    บอกชื่อเลย
+                </button>
+                <button type="button" id="btnSwitchEditClue" onclick="switchEditRegistrationMode('clue')"
+                    class="py-2 rounded-xl text-sm font-bold transition">
+                    อยากบอกใบ้
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <!-- ข้อ 1: ใส่ชื่อ -->
+                <div>
+                    <label class="block text-base font-bold text-charcoal mb-1">
+                        1. ใส่ชื่อ (บังคับเลย) *
+                    </label>
+                    <p id="regNameHelper" class="hidden text-sm text-purple-800 mb-1.5">
+                        *ใช้แสดงในรายชื่อเพื่อกดเปิดรายชื่อของตัวเอง แต่จะซ่อนจากคนที่จับได้
+                    </p>
+                    <input type="text" id="inputRegName" placeholder="พิมพ์ชื่อของคุณที่นี่..."
+                        class="w-full px-4 py-3.5 rounded-2xl bg-cream border-2 border-stone-300 text-lg focus:outline-none focus:border-terracotta">
+                </div>
+
+                <!-- ข้อ 2: ตั้งรหัส PIN -->
+                <div>
+                    <label class="block text-base font-bold text-charcoal mb-1">
+                        2. ตั้งรหัส PIN ส่วนตัว 4 หลัก *
+                    </label>
+                    <p class="text-sm text-slateText mb-2">
+                        แนะนำให้ใช้เลข 4 ตัวที่จำง่าย เช่น เลขท้ายเบอร์โทร หรือ เลขที่เคยถูกหวยเมื่อนานมาแล้ว (เอาไว้เปิดรายชื่อของตัวเอง)
+                    </p>
+                    <input type="tel" maxlength="4" id="inputRegPin" placeholder="ตัวเลข 4 หลัก"
+                        class="w-full px-4 py-3.5 rounded-2xl bg-cream border-2 border-stone-300 text-xl font-bold tracking-[0.3em] focus:outline-none focus:border-terracotta">
+                </div>
+
+                <!-- ข้อ 3: ของขวัญที่อยากได้ (พิมพ์ข้อความ/ลิงก์ หรือแนบรูปได้) -->
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block text-base font-bold text-charcoal mb-1">
+                            3. ของขวัญที่อยากได้ <span class="font-normal text-slateText">(ไม่บังคับ)</span>
+                        </label>
+                        <p class="text-sm text-slateText mb-2">
+                            จะพิมพ์ข้อความ แปะลิงก์ หรือแนบรูป ก็ได้ ถูกซ่อนเป็นความลับจนกว่าจะมีคนจับได้ชื่อ
+                        </p>
+                        <input type="text" id="inputRegWishlist" placeholder="พิมพ์ชื่อของขวัญ หรือแปะลิงก์..."
+                            class="w-full px-4 py-3.5 rounded-2xl bg-cream border-2 border-stone-300 text-base focus:outline-none focus:border-terracotta">
+                    </div>
+
+                    <div class="bg-cream border border-dashed border-stone-300 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="regPhotoInput"
+                                class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-sand border border-stone-300 text-sm font-bold text-charcoal transition">
+                                <i data-lucide="image-plus" class="w-4 h-4 text-terracotta"></i>
+                                <span>แนบรูป (ไม่บังคับ)</span>
+                            </label>
+                            <input type="file" id="regPhotoInput" accept="image/*" class="hidden"
+                                onchange="handlePhotoUpload(event, 'reg')">
+                            <button type="button" id="regClearPhotoBtn" onclick="clearPhotoSelection('reg')"
+                                class="hidden text-xs font-bold text-red-600 hover:underline px-2 py-1">
+                                ลบรูปออก
+                            </button>
+                        </div>
+
+                        <div id="regPhotoPreviewBox" class="hidden pt-1">
+                            <img id="regPhotoPreviewImg" src="" alt="ตัวอย่างรูปที่แนบ"
+                                class="max-h-36 w-auto mx-auto rounded-2xl object-contain bg-white border border-stone-200 p-1.5 shadow-2xs">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ข้อ 4: คำใบ้เกี่ยวกับตัวเอง (แสดงเฉพาะเมื่อเลือกฝั่ง "อยากบอกใบ้") -->
+                <div id="regClueFieldWrapper" class="hidden bg-purple-50/80 border border-purple-200 rounded-2xl p-4 space-y-1.5">
+                    <label class="block text-base font-bold text-purple-950">
+                        4. คำใบ้เกี่ยวกับตัวเอง (บังคับ) *
+                    </label>
+                    <p class="text-sm text-purple-800">
+                        ระบบจะซ่อนชื่อจริง แล้วโชว์คำใบ้นี้ให้คนที่จับได้แทน
+                    </p>
+                    <input type="text" id="inputRegClue" placeholder="พิมพ์คำใบ้สั้นๆ เกี่ยวกับตัวคุณ..."
+                        class="w-full px-4 py-3.5 rounded-2xl bg-white border-2 border-purple-300 text-base focus:outline-none focus:border-purple-600 mt-1">
+                </div>
+            </div>
+
+            <button id="btnSubmitRegistration" onclick="submitRegistration()"
+                class="w-full py-4 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white text-xl font-bold shadow-md transition active:scale-[0.98]">
+                ยืนยันการลงชื่อ
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL 3: ใส่รหัส PIN & ลุ้นเปิดรายชื่อ & แสดงผลลัพธ์ / แก้ไขข้อมูลก่อนสุ่ม -->
+    <div id="drawActionModal" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3">
+        <div class="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl space-y-5 fade-in relative max-h-[92vh] overflow-y-auto">
+            <button onclick="closeModal('drawActionModal')" class="absolute top-5 right-5 w-10 h-10 rounded-full bg-stone-100 text-charcoal flex items-center justify-center">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+
+            <!-- ขั้นตอน A: กรอกรหัส PIN ส่วนตัว -->
+            <div id="stepEnterPin" class="space-y-5 text-center pt-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-terracotta/15 text-terracotta flex items-center justify-center">
+                    <i data-lucide="lock-keyhole" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <h3 id="drawModalUserName" class="text-2xl font-bold text-charcoal">ชื่อผู้เล่น</h3>
+                    <p id="drawModalPinSubtitle" class="text-base text-slateText mt-1">ใส่รหัส PIN 4 หลักที่ตั้งไว้เพื่อเปิดรายชื่อ</p>
+                    <p class="text-xs text-slateText mt-0.5">(รหัส PIN สมาชิกตัวอย่างคือ: 1111)</p>
+                </div>
+
+                <input type="tel" maxlength="4" id="inputCheckPin" placeholder="• • • •"
+                    class="w-48 mx-auto block text-center text-3xl font-bold tracking-[0.4em] py-4 rounded-2xl bg-cream border-2 border-stone-300 focus:outline-none focus:border-terracotta">
+
+                <p id="drawPinErrorText" class="text-base text-red-600 font-semibold hidden">รหัส PIN ไม่ถูกต้อง ลองใหม่อีกครั้งครับ</p>
+
+                <button onclick="confirmUserPin()"
+                    class="w-full py-4 rounded-2xl bg-terracotta hover:bg-terracottaDark text-white text-xl font-bold shadow-xs transition">
+                    ยืนยันรหัสผ่าน
+                </button>
+
+                <!-- ปุ่มลืมรหัส PIN -->
+                <div class="pt-2 border-t border-stone-100">
+                    <button onclick="requestPinReset()" id="btnForgotPin"
+                        class="text-base text-slateText hover:text-terracotta underline font-medium py-1">
+                        ลืมรหัส PIN? กดส่งคำขอให้แอดมินรีเซ็ตให้
+                    </button>
+                    <p id="forgotPinSentMsg" class="hidden text-sm text-amber-700 bg-amber-50 p-3 rounded-2xl mt-2 font-medium">
+                        ส่งคำขอไปยังหน้าแอดมินแล้ว! รอแอดมินกดอนุมัติสักครู่ แล้วค่อยกดชื่อคุณใหม่อีกครั้งเพื่อตั้งรหัสใหม่ครับ
+                    </p>
+                </div>
+            </div>
+
+            <!-- ขั้นตอน A2: ตั้งรหัส PIN ใหม่ -->
+            <div id="stepSetNewPin" class="hidden space-y-5 text-center pt-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-sageLight text-sage flex items-center justify-center">
+                    <i data-lucide="key-round" class="w-8 h-8"></i>
+                </div>
+                <div>
+                    <span class="px-3 py-1 rounded-full bg-sageLight text-sage text-sm font-bold">แอดมินอนุมัติแล้ว</span>
+                    <h3 class="text-2xl font-bold text-charcoal mt-2">ตั้งรหัส PIN 4 หลักใหม่</h3>
+                    <p class="text-base text-slateText mt-1">ตั้งรหัสใหม่ที่จำง่ายๆ แล้วกดบันทึกได้เลย</p>
+                </div>
+
+                <input type="tel" maxlength="4" id="inputNewPinValue" placeholder="• • • •"
+                    class="w-48 mx-auto block text-center text-3xl font-bold tracking-[0.4em] py-4 rounded-2xl bg-cream border-2 border-sage focus:outline-none">
+
+                <button onclick="saveNewUserPin()"
+                    class="w-full py-4 rounded-2xl bg-sage hover:bg-emerald-800 text-white text-xl font-bold shadow-xs transition">
+                    บันทึกรหัส PIN ใหม่
+                </button>
+            </div>
+
+            <!-- ขั้นตอน B: แอนิเมชันลุ้นเปิดรายชื่อแบบค่อยๆ ชะลอความเร็ว (ลุ้นสุดๆ!) -->
+            <div id="stepSpinAnimation" class="hidden space-y-6 text-center py-6">
+                <div class="relative w-24 h-24 mx-auto">
+                    <div class="w-24 h-24 rounded-3xl bg-amber-50 border-2 border-amber-300 text-terracotta flex items-center justify-center animate-bounce shadow-md">
+                        <i data-lucide="sparkles" class="w-11 h-11"></i>
+                    </div>
+                    <span id="spinCountdownBadge"
+                        class="absolute -top-2 -right-2 w-9 h-9 rounded-full bg-terracotta text-white font-bold text-lg flex items-center justify-center shadow-sm">
+                        3
+                    </span>
+                </div>
+
+                <div>
+                    <h3 id="spinStatusHeadline" class="text-2xl font-bold text-charcoal">กำลังจับฉลาก...</h3>
+                    <p id="spinStatusSubtext" class="text-lg font-bold text-slateText mt-1">แบบนี้ก็ลุ้นดีเหมือนกันเนอะ</p>
+                </div>
+
+                <div id="rouletteDisplayBox"
+                    class="roulette-active py-5 px-6 rounded-3xl bg-cream border-3 border-terracotta text-2xl sm:text-3xl font-bold text-terracotta transition-all duration-150">
+                    กำลังสุ่มรายชื่อ...
+                </div>
+            </div>
+
+            <!-- ขั้นตอน C: เฉลยผลลัพธ์ + ปุ่มบันทึกรูปภาพลงมือถือ -->
+            <div id="stepShowResult" class="hidden space-y-5 text-center pt-1">
+                <p class="text-base font-bold text-sage">
+                    ยินดีด้วย! รายชื่อที่จับได้คือ...
+                </p>
+
+                <!-- การ์ดผลลัพธ์ที่จะถูกแคปเป็นรูปภาพด้วย html2canvas -->
+                <div id="captureResultCard" class="bg-cream border-2 border-dashed border-terracotta rounded-3xl p-6 space-y-3.5">
+                    <p id="captureCardOwnerTag" class="text-sm font-semibold text-slateText">
+                        รายชื่อของ: -
+                    </p>
+
+                    <div class="w-14 h-14 mx-auto rounded-full bg-terracotta text-white flex items-center justify-center">
+                        <i data-lucide="gift" class="w-7 h-7"></i>
+                    </div>
+
+                    <!-- แสดงชื่อจริง (ถ้าเลือกบอกชื่อ) หรือคำสุ่มตัวลับ (ถ้าเลือกบอกใบ้) -->
+                    <h2 id="resultTargetMainTitle" class="text-3xl font-bold text-charcoal leading-tight">
+                        ชื่อผู้โชคดี
+                    </h2>
+
+                    <!-- กล่องคำใบ้ (แสดงเฉพาะเมื่อผู้รับเลือก "อยากบอกใบ้") -->
+                    <div id="resultClueBox" class="hidden bg-purple-100/80 border border-purple-200 rounded-2xl p-3.5 text-purple-950">
+                        <span class="text-xs font-bold uppercase block text-purple-700">คำใบ้ประจำตัว (ซ่อนชื่อจริงไว้):</span>
+                        <p id="resultTargetClue" class="text-xl font-bold mt-1">"คำใบ้"</p>
+                    </div>
+
+                    <div class="pt-3 border-t border-stone-200 space-y-2.5">
+                        <span class="text-sm text-slateText block">ของขวัญที่เขาอยากได้:</span>
+                        <p id="resultTargetWishlist" class="text-xl font-bold text-terracotta break-words">
+                            "ไม่ได้ระบุ"
+                        </p>
+                        <!-- รูปที่แนบไว้ (ถ้ามี) -->
+                        <div id="resultWishlistPhotoBox" class="hidden pt-1">
+                            <img id="resultWishlistPhotoImg" src="" alt="รูปที่แนบไว้"
+                                class="max-h-48 w-auto mx-auto rounded-2xl object-contain bg-white border border-stone-200 p-1.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ปุ่มบันทึกรูปภาพเก็บไว้ในมือถือ (html2canvas) -->
+                <button onclick="downloadResultCardWithHtml2Canvas()"
+                    class="w-full py-4 px-4 rounded-2xl bg-sage hover:bg-emerald-800 text-white text-lg font-bold shadow-xs flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                    <i data-lucide="download" class="w-6 h-6"></i>
+                    <span>บันทึกรูปภาพเก็บไว้ในมือถือ</span>
+                </button>
+
+                <button onclick="closeModal('drawActionModal')"
+                    class="w-full py-3.5 rounded-2xl bg-stone-200 hover:bg-stone-300 text-charcoal text-base font-bold transition">
+                    ปิดหน้าต่างนี้
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 4: ยืนยันการทำรายการ (ตัดสิทธิ์ / ล้างข้อมูล) -->
+    <div id="confirmActionModal" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5 text-center fade-in">
+            <div class="w-14 h-14 mx-auto rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+                <i data-lucide="alert-triangle" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h3 id="confirmModalTitle" class="text-xl font-bold text-charcoal">ยืนยันการทำรายการ</h3>
+                <p id="confirmModalDesc" class="text-base text-slateText mt-2 leading-relaxed">รายละเอียด</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button onclick="closeModal('confirmActionModal')"
+                    class="py-3.5 rounded-2xl bg-stone-200 text-charcoal font-bold text-base">
+                    ยกเลิก
+                </button>
+                <button id="confirmModalYesBtn"
+                    class="py-3.5 rounded-2xl bg-red-600 text-white font-bold text-base">
+                    ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toastBox" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden bg-charcoal text-white px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-base font-medium max-w-[92vw]">
+        <i id="toastIcon" data-lucide="check-circle" class="w-6 h-6 text-emerald-400 shrink-0"></i>
+        <span id="toastMessage">แจ้งเตือน</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. DATA MODEL, MYSTERY PHRASES & 10 CLUE DEMO PARTICIPANTS
+        // =========================================================================
+        const STORAGE_KEY = 'family_secret_santa_v5_wishphoto';
+
+        // ชุดคำสุ่มแทน "ซานต้าปริศนา" สำหรับคนที่เลือกโหมดอยากบอกใบ้
+        const MYSTERY_PHRASES = [
+            'ใครหว่า...? ลองเดาดู',
+            'เดาซิ... ใครเอ่ย?',
+            'ลองทายดูซิว่าใคร?',
+            'เอ๊ะ... ใครกันนะ?',
+            'ตัวละครลับที่ต้องทาย',
+            'ตัวลับประจำรอบนี้',
+            'คนนี้แหละ... ลองสืบดู!'
+        ];
+
+        let photoDrafts = {
+            reg: '',
+            lateJoin: ''
+        };
+
+        function pickRandomMysteryPhrase() {
+            const idx = Math.floor(Math.random() * MYSTERY_PHRASES.length);
+            return MYSTERY_PHRASES[idx];
+        }
+
+        function getMysteryLabelForTarget(target) {
+            if (!target) return MYSTERY_PHRASES[0];
+            if (!target.assignedMysteryPhrase) {
+                target.assignedMysteryPhrase = pickRandomMysteryPhrase();
+                saveState();
+            }
+            return target.assignedMysteryPhrase;
+        }
+
+        function formatNowTimestamp() {
+            const now = new Date();
+            const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const d = now.getDate();
+            const m = thaiMonths[now.getMonth()];
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            return `${d} ${m} ${hh}:${mm}`;
+        }
+
+        // ตัวอย่างแบบใบ้คำ 10 คน (คละบ้าน 1-5 บ้านละ 2 คน เพื่อให้สุ่มง่ายและไม่ติดบ้านเดียวกัน)
+        function getDemoParticipants() {
+            return [
+                { id: 'c1', name: 'คนที่ 1', pin: '1111', revealMode: 'clue', wishlist: 'ผ้าคลุมไหล่นุ่มๆ สีครีม', wishlistPhoto: '', clue: 'ตื่นเช้าที่สุดในบ้าน ชอบจิบชาอุ่นๆ ก่อนใคร', assignedMysteryPhrase: '', houseNumber: 1, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c2', name: 'คนที่ 2', pin: '1111', revealMode: 'clue', wishlist: 'แก้วเก็บความเย็นใบใหญ่', wishlistPhoto: '', clue: 'ชอบเล่าเรื่องเก่าๆ สนุกๆ ตอนกินข้าวเย็น', assignedMysteryPhrase: '', houseNumber: 1, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c3', name: 'คนที่ 3', pin: '1111', revealMode: 'clue', wishlist: 'กระเป๋าผ้าใบใหญ่ หรือร่มพับ', wishlistPhoto: '', clue: 'เดินตลาดเก่งที่สุด ต่อราคาเก่งเป็นอันดับหนึ่ง', assignedMysteryPhrase: '', houseNumber: 2, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c4', name: 'คนที่ 4', pin: '1111', revealMode: 'clue', wishlist: 'ไฟฉายพกพา หรืออุปกรณ์ช่าง', wishlistPhoto: '', clue: 'ของพังในบ้านเมื่อไหร่ หยิบกล่องเครื่องมือมาซ่อมเองตลอด', assignedMysteryPhrase: '', houseNumber: 2, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c5', name: 'คนที่ 5', pin: '1111', revealMode: 'clue', wishlist: 'ครีมทามือหอมๆ', wishlistPhoto: '', clue: 'ชอบปลูกต้นไม้ใบเขียวเรียงเต็มระเบียง', assignedMysteryPhrase: '', houseNumber: 3, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c6', name: 'คนที่ 6', pin: '1111', revealMode: 'clue', wishlist: 'หูฟังไร้สาย หรือพาวเวอร์แบงก์', wishlistPhoto: '', clue: 'นั่งหน้าจอได้ทั้งวัน ดื่มชาเขียวเย็นทุกบ่าย', assignedMysteryPhrase: '', houseNumber: 3, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c7', name: 'คนที่ 7', pin: '1111', revealMode: 'clue', wishlist: 'หมอนรองคอ หรือน้ำหอมกลิ่นสะอาด', wishlistPhoto: '', clue: 'ขับรถพาไปเที่ยวไกลๆ ได้แบบไม่มีบ่น', assignedMysteryPhrase: '', houseNumber: 4, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c8', name: 'คนที่ 8', pin: '1111', revealMode: 'clue', wishlist: 'สมุดโน้ตปกแข็ง หรือปากกาดีๆ', wishlistPhoto: '', clue: 'จดทุกอย่างละเอียดยิบ จำวันสำคัญได้แม่นที่สุด', assignedMysteryPhrase: '', houseNumber: 4, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c9', name: 'คนที่ 9', pin: '1111', revealMode: 'clue', wishlist: 'ขนมอร่อยๆ หรือสกินแคร์', wishlistPhoto: '', clue: 'หัวเราะดังที่สุดในวง และชอบถ่ายรูปเก็บโมเมนต์', assignedMysteryPhrase: '', houseNumber: 5, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false },
+                { id: 'c10', name: 'คนที่ 10', pin: '1111', revealMode: 'clue', wishlist: 'เสื้อฮู้ด หรือของจุกจิกน่ารัก', wishlistPhoto: '', clue: 'น้องเล็กสายชิล กินง่ายอยู่ง่าย ชอบของนุ่มฟู', assignedMysteryPhrase: '', houseNumber: 5, targetId: null, hasOpenedEnvelope: false, pinResetRequested: false, pinResetApproved: false }
+            ];
+        }
+
+        function getInitialState(withDemo = true) {
+            return {
+                adminPin: '1234',
+                isDrawn: false,
+                drawRoundCount: 0,
+                participants: withDemo ? getDemoParticipants() : [],
+                logs: [
+                    {
+                        time: formatNowTimestamp(),
+                        text: withDemo
+                            ? 'เริ่มต้นห้องจับฉลาก (โหลดตัวอย่างแบบใบ้คำ 10 คน)'
+                            : 'สร้างห้องจับฉลากใหม่เรียบร้อย (0 คน)'
+                    }
+                ]
+            };
+        }
+
+        let appState = null;
+        appState = loadState();
+        let isAdminUnlocked = false;
+        let activeUserId = null;
+        let editingUserId = null; // null = ลงชื่อใหม่, มีค่า = แก้ไขข้อมูลตัวเองก่อนสุ่ม
+        let selectedRegMode = 'name'; // 'name' = บอกชื่อเลย, 'clue' = อยากบอกใบ้
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return JSON.parse(raw);
+            } catch (e) {}
+            const initial = getInitialState(true);
+            saveState(initial);
+            return initial;
+        }
+
+        function saveState(newState = appState) {
+            appState = newState;
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                showToast('รูปภาพมีขนาดใหญ่เกินพื้นที่เก็บข้อมูลในเครื่อง ลองเลือกรูปที่เล็กลงนะครับ', true);
+            }
+        }
+
+        function appendSystemLog(message) {
+            appState.logs.unshift({
+                time: formatNowTimestamp(),
+                text: message
+            });
+            saveState();
+        }
+
+        // =========================================================================
+        // 2. PHOTO UPLOAD & RESIZE HELPERS
+        // =========================================================================
+        function setPhotoDraftUI(scope, dataUrl) {
+            photoDrafts[scope] = dataUrl || '';
+            const previewBox = document.getElementById(scope === 'reg' ? 'regPhotoPreviewBox' : 'lateJoinPhotoPreviewBox');
+            const previewImg = document.getElementById(scope === 'reg' ? 'regPhotoPreviewImg' : 'lateJoinPhotoPreviewImg');
+            const clearBtn = document.getElementById(scope === 'reg' ? 'regClearPhotoBtn' : 'lateJoinClearPhotoBtn');
+            const fileInput = document.getElementById(scope === 'reg' ? 'regPhotoInput' : 'lateJoinPhotoInput');
+
+            if (photoDrafts[scope]) {
+                previewImg.src = photoDrafts[scope];
+                previewBox.classList.remove('hidden');
+                clearBtn.classList.remove('hidden');
+            } else {
+                previewImg.src = '';
+                previewBox.classList.add('hidden');
+                clearBtn.classList.add('hidden');
+                if (fileInput) fileInput.value = '';
+            }
+        }
+
+        function clearPhotoSelection(scope) {
+            setPhotoDraftUI(scope, '');
+        }
+
+        function handlePhotoUpload(event, scope) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('กรุณาเลือกไฟล์รูปภาพเท่านั้นครับ', true);
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxSide = 720;
+                    let width = img.width;
+                    let height = img.height;
+                    if (width > maxSide || height > maxSide) {
+                        if (width >= height) {
+                            height = Math.round((height * maxSide) / width);
+                            width = maxSide;
+                        } else {
+                            width = Math.round((width * maxSide) / height);
+                            height = maxSide;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    setPhotoDraftUI(scope, compressedDataUrl);
+                    showToast('แนบรูปเรียบร้อยแล้ว!');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // =========================================================================
+        // 3. UI HELPERS & NAVIGATION
+        // =========================================================================
+        function showToast(msg, isError = false) {
+            const box = document.getElementById('toastBox');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            text.textContent = msg;
+            icon.setAttribute('data-lucide', isError ? 'alert-circle' : 'check-circle');
+            icon.className = isError
+                ? 'w-6 h-6 text-amber-400 shrink-0'
+                : 'w-6 h-6 text-emerald-400 shrink-0';
+            lucide.createIcons();
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimeout);
+            window._toastTimeout = setTimeout(() => box.classList.add('hidden'), 3400);
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function switchViewMode(mode) {
+            const guestView = document.getElementById('guestView');
+            const adminView = document.getElementById('adminView');
+            const tabGuest = document.getElementById('tabGuestMode');
+            const tabAdmin = document.getElementById('tabAdminMode');
+
+            if (mode === 'guest') {
+                guestView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                tabGuest.className = 'px-3 py-1 rounded-full font-semibold bg-terracotta text-white transition';
+                tabAdmin.className = 'px-3 py-1 rounded-full font-semibold bg-white/10 hover:bg-white/20 text-stone-200 transition flex items-center gap-1';
+                renderGuestView();
+            } else {
+                guestView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                tabAdmin.className = 'px-3 py-1 rounded-full font-semibold bg-terracotta text-white transition flex items-center gap-1';
+                tabGuest.className = 'px-3 py-1 rounded-full font-semibold bg-white/10 hover:bg-white/20 text-stone-200 transition';
+                renderAdminView();
+            }
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 4. RENDER GUEST VIEW (หน้าหลักคลีนๆ + แตะชื่อตัวเองเพื่อแก้ไขก่อนสุ่ม)
+        // =========================================================================
+        function renderGuestView() {
+            const regSection = document.getElementById('registerActionSection');
+            const drawInst = document.getElementById('drawInstructionSection');
+
+            if (!appState.isDrawn) {
+                regSection.classList.remove('hidden');
+                drawInst.classList.add('hidden');
+            } else {
+                regSection.classList.add('hidden');
+                drawInst.classList.remove('hidden');
+            }
+
+            const listEl = document.getElementById('guestParticipantList');
+            document.getElementById('participantCountLabel').textContent = `${appState.participants.length} คน`;
+
+            if (appState.participants.length === 0) {
+                listEl.innerHTML = `<p class="text-center text-slateText py-8 text-base">ยังไม่มีผู้ลงชื่อเข้าร่วม กดปุ่มด้านบนเพื่อลงชื่อได้เลยครับ</p>`;
+                lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = appState.participants.map(p => {
+                if (!appState.isDrawn) {
+                    return `
+                        <button onclick="openUserActionModal('${p.id}')"
+                            class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border border-stone-200 flex items-center justify-between gap-3 transition active:scale-[0.99]">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-11 h-11 rounded-full bg-sand text-charcoal font-bold text-lg flex items-center justify-center shrink-0">
+                                    ${escapeHtml(p.name.charAt(0))}
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-lg font-semibold text-charcoal truncate">${escapeHtml(p.name)}</p>
+                                    <p class="text-xs text-slateText">แตะเพื่อใส่ PIN แก้ไขข้อมูลตัวเอง</p>
+                                </div>
+                            </div>
+                            <span class="px-3.5 py-1.5 rounded-full bg-white border border-stone-200 text-slateText font-semibold text-sm shrink-0 flex items-center gap-1.5">
+                                <i data-lucide="check-circle-2" class="w-4 h-4 text-sage"></i> ลงชื่อแล้ว
+                            </span>
+                        </button>
+                    `;
+                } else {
+                    const statusBadge = p.hasOpenedEnvelope
+                        ? `<span class="px-3.5 py-1.5 rounded-full bg-stone-200/80 text-charcoal font-semibold text-sm shrink-0 flex items-center gap-1.5">
+                               <i data-lucide="check-check" class="w-4 h-4 text-sage"></i> เปิดรายชื่อแล้ว
+                           </span>`
+                        : `<span class="px-3.5 py-1.5 rounded-full bg-sage text-white font-bold text-sm shrink-0 flex items-center gap-1.5 shadow-xs">
+                               <i data-lucide="sparkles" class="w-4 h-4"></i> พร้อมเปิดรายชื่อ
+                           </span>`;
+
+                    return `
+                        <button onclick="openUserActionModal('${p.id}')"
+                            class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border-2 ${p.hasOpenedEnvelope ? 'border-stone-200' : 'border-sage/50'} flex items-center justify-between gap-3 transition active:scale-[0.99]">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-11 h-11 rounded-full ${p.hasOpenedEnvelope ? 'bg-sand text-charcoal' : 'bg-sageLight text-sage'} font-bold text-lg flex items-center justify-center shrink-0">
+                                    ${escapeHtml(p.name.charAt(0))}
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-lg font-bold text-charcoal truncate">${escapeHtml(p.name)}</p>
+                                    <p class="text-xs text-slateText">${p.hasOpenedEnvelope ? 'แตะเพื่อใส่ PIN ดูซ้ำอีกครั้ง' : 'แตะที่นี่เพื่อใส่ PIN เปิดรายชื่อ'}</p>
+                                </div>
+                            </div>
+                            ${statusBadge}
+                        </button>
+                    `;
+                }
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 5. TWO-STEP REGISTRATION & SELF-EDIT FLOW
+        // =========================================================================
+        function openRegisterChoiceModal() {
+            editingUserId = null;
+            openModal('registerChoiceModal');
+        }
+
+        function selectRegistrationMode(mode) {
+            editingUserId = null;
+            selectedRegMode = mode;
+            closeModal('registerChoiceModal');
+
+            document.getElementById('regFormTitle').textContent = 'ลงชื่อเข้าร่วมจับฉลาก';
+            document.getElementById('btnSubmitRegistration').textContent = 'ยืนยันการลงชื่อ';
+            document.getElementById('btnBackToChoice').classList.remove('hidden');
+            document.getElementById('editModeSwitcherBox').classList.add('hidden');
+
+            document.getElementById('inputRegName').value = '';
+            document.getElementById('inputRegPin').value = '';
+            document.getElementById('inputRegWishlist').value = '';
+            document.getElementById('inputRegClue').value = '';
+            setPhotoDraftUI('reg', '');
+
+            applyRegistrationFormModeUI(mode);
+            openModal('registerFormModal');
+        }
+
+        function switchEditRegistrationMode(mode) {
+            selectedRegMode = mode;
+            applyRegistrationFormModeUI(mode);
+        }
+
+        function applyRegistrationFormModeUI(mode) {
+            const modeTag = document.getElementById('regFormModeTag');
+            const nameHelper = document.getElementById('regNameHelper');
+            const clueWrapper = document.getElementById('regClueFieldWrapper');
+            const btnEditName = document.getElementById('btnSwitchEditName');
+            const btnEditClue = document.getElementById('btnSwitchEditClue');
+
+            if (mode === 'name') {
+                modeTag.textContent = 'ฝั่งซ้าย: บอกชื่อเลย';
+                modeTag.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-terracotta/15 text-terracotta';
+                nameHelper.classList.add('hidden');
+                clueWrapper.classList.add('hidden');
+                btnEditName.className = 'py-2 rounded-xl text-sm font-bold bg-terracotta text-white shadow-xs transition';
+                btnEditClue.className = 'py-2 rounded-xl text-sm font-bold text-slateText hover:text-charcoal transition';
+            } else {
+                modeTag.textContent = 'ฝั่งขวา: อยากบอกใบ้ (ซ่อนชื่อจริง)';
+                modeTag.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800';
+                nameHelper.classList.remove('hidden');
+                clueWrapper.classList.remove('hidden');
+                btnEditClue.className = 'py-2 rounded-xl text-sm font-bold bg-purple-600 text-white shadow-xs transition';
+                btnEditName.className = 'py-2 rounded-xl text-sm font-bold text-slateText hover:text-charcoal transition';
+            }
+        }
+
+        function openEditSelfModal(user) {
+            editingUserId = user.id;
+            selectedRegMode = user.revealMode || 'name';
+
+            document.getElementById('regFormTitle').textContent = 'แก้ไขข้อมูลของตัวเอง';
+            document.getElementById('btnSubmitRegistration').textContent = 'บันทึกการแก้ไข';
+            document.getElementById('btnBackToChoice').classList.add('hidden');
+            document.getElementById('editModeSwitcherBox').classList.remove('hidden');
+
+            document.getElementById('inputRegName').value = user.name;
+            document.getElementById('inputRegPin').value = user.pin;
+            document.getElementById('inputRegWishlist').value = user.wishlist || '';
+            document.getElementById('inputRegClue').value = user.clue || '';
+            setPhotoDraftUI('reg', user.wishlistPhoto || '');
+
+            applyRegistrationFormModeUI(selectedRegMode);
+            openModal('registerFormModal');
+        }
+
+        function backToChoiceModal() {
+            closeModal('registerFormModal');
+            openModal('registerChoiceModal');
+        }
+
+        function submitRegistration() {
+            const name = document.getElementById('inputRegName').value.trim();
+            const pin = document.getElementById('inputRegPin').value.trim();
+            const wishlist = document.getElementById('inputRegWishlist').value.trim();
+            const wishlistPhoto = photoDrafts.reg || '';
+            const clue = document.getElementById('inputRegClue').value.trim();
+
+            if (!name) {
+                showToast('กรุณาใส่ชื่อของคุณก่อนครับ', true);
+                return;
+            }
+            if (!/^\d{4}$/.test(pin)) {
+                showToast('กรุณาตั้งรหัส PIN เป็นตัวเลข 4 หลักครับ', true);
+                return;
+            }
+            if (selectedRegMode === 'clue' && !clue) {
+                showToast('กรุณาใส่คำใบ้เกี่ยวกับตัวเองด้วยครับ', true);
+                return;
+            }
+
+            const duplicate = appState.participants.some(p =>
+                p.id !== editingUserId && p.name.toLowerCase() === name.toLowerCase()
+            );
+            if (duplicate) {
+                showToast('มีคนใช้ชื่อนี้แล้ว กรุณาเติมชื่อเล่นหรือวงเล็บเพิ่มครับ', true);
+                return;
+            }
+
+            if (editingUserId) {
+                const target = appState.participants.find(p => p.id === editingUserId);
+                if (target) {
+                    target.name = name;
+                    target.pin = pin;
+                    target.revealMode = selectedRegMode;
+                    target.wishlist = wishlist;
+                    target.wishlistPhoto = wishlistPhoto;
+                    target.clue = selectedRegMode === 'clue' ? clue : '';
+                    target.assignedMysteryPhrase = selectedRegMode === 'clue' ? pickRandomMysteryPhrase() : '';
+                    appendSystemLog(`"${name}" แก้ไขข้อมูลส่วนตัวเรียบร้อย`);
+                    showToast('บันทึกการแก้ไขข้อมูลเรียบร้อย!');
+                }
+            } else {
+                appState.participants.push({
+                    id: 'u_' + Date.now(),
+                    name,
+                    pin,
+                    revealMode: selectedRegMode,
+                    wishlist,
+                    wishlistPhoto,
+                    clue: selectedRegMode === 'clue' ? clue : '',
+                    assignedMysteryPhrase: selectedRegMode === 'clue' ? pickRandomMysteryPhrase() : '',
+                    houseNumber: 0,
+                    targetId: null,
+                    hasOpenedEnvelope: false,
+                    pinResetRequested: false,
+                    pinResetApproved: false
+                });
+                appendSystemLog(`"${name}" ลงชื่อเข้าร่วมจับฉลาก`);
+                showToast(`ลงชื่อ "${name}" เรียบร้อยแล้ว!`);
+            }
+
+            setPhotoDraftUI('reg', '');
+            editingUserId = null;
+            closeModal('registerFormModal');
+            renderGuestView();
+        }
+
+        // =========================================================================
+        // 6. OPEN NAME LIST, SUSPENSEFUL SPIN ANIMATION, PIN RESET & html2canvas
+        // =========================================================================
+        function openUserActionModal(userId) {
+            const user = appState.participants.find(p => p.id === userId);
+            if (!user) return;
+            activeUserId = userId;
+
+            document.getElementById('stepEnterPin').classList.add('hidden');
+            document.getElementById('stepSetNewPin').classList.add('hidden');
+            document.getElementById('stepSpinAnimation').classList.add('hidden');
+            document.getElementById('stepShowResult').classList.add('hidden');
+
+            if (user.pinResetApproved) {
+                document.getElementById('inputNewPinValue').value = '';
+                document.getElementById('stepSetNewPin').classList.remove('hidden');
+                openModal('drawActionModal');
+                return;
+            }
+
+            document.getElementById('drawModalUserName').textContent = user.name;
+            document.getElementById('drawModalPinSubtitle').textContent = appState.isDrawn
+                ? 'ใส่รหัส PIN 4 หลักที่คุณตั้งไว้เพื่อเปิดรายชื่อ'
+                : 'ใส่รหัส PIN 4 หลักที่คุณตั้งไว้เพื่อแก้ไขข้อมูลตัวเอง';
+            document.getElementById('inputCheckPin').value = '';
+            document.getElementById('drawPinErrorText').classList.add('hidden');
+
+            const forgotBtn = document.getElementById('btnForgotPin');
+            const forgotSentMsg = document.getElementById('forgotPinSentMsg');
+            if (user.pinResetRequested) {
+                forgotBtn.classList.add('hidden');
+                forgotSentMsg.classList.remove('hidden');
+            } else {
+                forgotBtn.classList.remove('hidden');
+                forgotSentMsg.classList.add('hidden');
+            }
+
+            document.getElementById('stepEnterPin').classList.remove('hidden');
+            openModal('drawActionModal');
+        }
+
+        function confirmUserPin() {
+            const user = appState.participants.find(p => p.id === activeUserId);
+            if (!user) return;
+
+            const enteredPin = document.getElementById('inputCheckPin').value.trim();
+            if (enteredPin !== user.pin) {
+                document.getElementById('drawPinErrorText').classList.remove('hidden');
+                return;
+            }
+
+            document.getElementById('drawPinErrorText').classList.add('hidden');
+            document.getElementById('stepEnterPin').classList.add('hidden');
+
+            if (!appState.isDrawn) {
+                closeModal('drawActionModal');
+                openEditSelfModal(user);
+                return;
+            }
+
+            if (user.hasOpenedEnvelope) {
+                populateAndShowResult(user, user.targetId, false);
+            } else {
+                playSuspensefulRevealAnimation(user);
+            }
+        }
+
+        function playSuspensefulRevealAnimation(user) {
+            const animStep = document.getElementById('stepSpinAnimation');
+            const rouletteBox = document.getElementById('rouletteDisplayBox');
+            const countdownBadge = document.getElementById('spinCountdownBadge');
+            const headline = document.getElementById('spinStatusHeadline');
+            const subtext = document.getElementById('spinStatusSubtext');
+
+            headline.textContent = 'กำลังจับฉลาก...';
+            headline.className = 'text-2xl font-bold text-charcoal';
+            subtext.textContent = 'แบบนี้ก็ลุ้นดีเหมือนกันเนอะ';
+            subtext.className = 'text-lg font-bold text-slateText mt-1';
+
+            let audioCtx = null;
+            try {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            } catch (e) {
+                audioCtx = null;
+            }
+
+            function playTickSound(isFinalSlow = false) {
+                if (!audioCtx) return;
+                try {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = isFinalSlow ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(isFinalSlow ? 760 : 540, now);
+                    osc.frequency.exponentialRampToValueAtTime(isFinalSlow ? 420 : 320, now + 0.065);
+                    gain.gain.setValueAtTime(isFinalSlow ? 0.11 : 0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.075);
+                } catch (e) {}
+            }
+
+            function playSuspenseThudSound() {
+                if (!audioCtx) return;
+                try {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(75, now + 0.18);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.2);
+                } catch (e) {}
+            }
+
+            function playRevealChimeSound() {
+                if (!audioCtx) return;
+                try {
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume();
+                    }
+                    const now = audioCtx.currentTime;
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        const startAt = now + idx * 0.075;
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, startAt);
+                        gain.gain.setValueAtTime(0.09, startAt);
+                        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + 0.35);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(startAt);
+                        osc.stop(startAt + 0.36);
+                    });
+                } catch (e) {}
+            }
+
+            animStep.classList.remove('hidden');
+            rouletteBox.className = 'suspense-shake py-5 px-6 rounded-3xl bg-cream border-3 border-terracotta text-3xl sm:text-4xl font-bold tracking-widest text-terracotta transition-all duration-100';
+
+            const mysteryPool = ['🎁 ? 🎁', '✨ ??? ✨', '🎲 ? 🎲', '✦ ? ✦', '???'];
+
+            const stepDelays = [
+                35, 35, 35, 40, 40, 45, 50, 55,
+                65, 75, 90, 105, 125, 150, 180, 215,
+                255, 305, 360, 420, 490, 565, 645, 730,
+                820, 910, 1000, 1100
+            ];
+            let stepIndex = 0;
+            let lastShownIndex = -1;
+
+            function pickMysteryLabel() {
+                if (mysteryPool.length === 1) return mysteryPool[0];
+                let randIdx = Math.floor(Math.random() * mysteryPool.length);
+                if (randIdx === lastShownIndex) {
+                    randIdx = (randIdx + 1) % mysteryPool.length;
+                }
+                lastShownIndex = randIdx;
+                return mysteryPool[randIdx];
+            }
+
+            function nextSpinTick() {
+                const progress = stepIndex / stepDelays.length;
+                const isSlowFinalStage = progress >= 0.72;
+
+                headline.textContent = 'กำลังจับฉลาก...';
+                subtext.textContent = 'แบบนี้ก็ลุ้นดีเหมือนกันเนอะ';
+
+                if (progress < 0.35) {
+                    countdownBadge.textContent = '3';
+                    rouletteBox.className = 'suspense-shake py-5 px-6 rounded-3xl bg-cream border-3 border-terracotta text-3xl sm:text-4xl font-bold tracking-widest text-terracotta transition-all duration-100';
+                } else if (progress < 0.72) {
+                    countdownBadge.textContent = '2';
+                    rouletteBox.className = 'roulette-active py-5 px-6 rounded-3xl bg-amber-50/70 border-3 border-terracotta text-3xl sm:text-4xl font-bold tracking-widest text-terracotta transition-all duration-150';
+                } else {
+                    countdownBadge.textContent = '1';
+                    rouletteBox.className = 'py-5 px-6 rounded-3xl bg-amber-100 border-3 border-amber-500 text-3xl sm:text-4xl font-bold tracking-widest text-amber-900 scale-105 transition-all duration-150';
+                }
+
+                rouletteBox.textContent = pickMysteryLabel();
+                playTickSound(isSlowFinalStage);
+
+                const delay = stepDelays[stepIndex];
+                stepIndex++;
+
+                if (stepIndex < stepDelays.length) {
+                    setTimeout(nextSpinTick, delay);
+                } else {
+                    const actualTarget = appState.participants.find(p => p.id === user.targetId);
+                    const finalPreviewLabel = !actualTarget
+                        ? 'ผู้โชคดี'
+                        : (actualTarget.revealMode === 'clue' ? getMysteryLabelForTarget(actualTarget) : actualTarget.name);
+
+                    rouletteBox.textContent = finalPreviewLabel;
+                    rouletteBox.className = 'py-5 px-6 rounded-3xl bg-sageLight border-3 border-sage text-2xl sm:text-3xl font-bold tracking-normal text-sage scale-105 transition-all duration-200';
+                    countdownBadge.textContent = '!';
+                    playSuspenseThudSound();
+
+                    setTimeout(() => {
+                        playRevealChimeSound();
+                        setTimeout(() => {
+                            if (audioCtx && audioCtx.close) {
+                                audioCtx.close().catch(() => {});
+                            }
+                        }, 550);
+                        user.hasOpenedEnvelope = true;
+                        appendSystemLog(`"${user.name}" เปิดดูรายชื่อแล้ว`);
+                        renderGuestView();
+                        animStep.classList.add('hidden');
+                        populateAndShowResult(user, user.targetId, true);
+                    }, 650);
+                }
+            }
+
+            nextSpinTick();
+        }
+
+        function requestPinReset() {
+            const user = appState.participants.find(p => p.id === activeUserId);
+            if (!user) return;
+            user.pinResetRequested = true;
+            appendSystemLog(`"${user.name}" ส่งคำขอลืมรหัส PIN`);
+            document.getElementById('btnForgotPin').classList.add('hidden');
+            document.getElementById('forgotPinSentMsg').classList.remove('hidden');
+            showToast('ส่งคำขอรีเซ็ต PIN ไปที่หน้าผู้สร้างห้องแล้ว');
+        }
+
+        function saveNewUserPin() {
+            const user = appState.participants.find(p => p.id === activeUserId);
+            if (!user) return;
+            const newPin = document.getElementById('inputNewPinValue').value.trim();
+            if (!/^\d{4}$/.test(newPin)) {
+                showToast('กรุณาตั้งรหัส PIN เป็นตัวเลข 4 หลักครับ', true);
+                return;
+            }
+            user.pin = newPin;
+            user.pinResetRequested = false;
+            user.pinResetApproved = false;
+            appendSystemLog(`"${user.name}" ตั้งรหัส PIN ใหม่เรียบร้อย`);
+
+            showToast('บันทึกรหัส PIN ใหม่เรียบร้อย!');
+            document.getElementById('stepSetNewPin').classList.add('hidden');
+
+            if (!appState.isDrawn) {
+                closeModal('drawActionModal');
+                openEditSelfModal(user);
+            } else if (user.hasOpenedEnvelope) {
+                populateAndShowResult(user, user.targetId, false);
+            } else {
+                playSuspensefulRevealAnimation(user);
+            }
+        }
+
+        function populateAndShowResult(giverUser, targetId, celebrate) {
+            const target = appState.participants.find(p => p.id === targetId);
+            const ownerTag = document.getElementById('captureCardOwnerTag');
+            const mainTitle = document.getElementById('resultTargetMainTitle');
+            const clueBox = document.getElementById('resultClueBox');
+            const clueText = document.getElementById('resultTargetClue');
+            const wishText = document.getElementById('resultTargetWishlist');
+            const photoBox = document.getElementById('resultWishlistPhotoBox');
+            const photoImg = document.getElementById('resultWishlistPhotoImg');
+
+            ownerTag.textContent = `ผลจับฉลากของ: ${giverUser.name}`;
+
+            if (!target) {
+                mainTitle.textContent = 'ไม่พบข้อมูลผู้รับ';
+                clueBox.classList.add('hidden');
+            } else if (target.revealMode === 'clue') {
+                mainTitle.textContent = getMysteryLabelForTarget(target);
+                clueBox.classList.remove('hidden');
+                clueText.textContent = target.clue ? `"${target.clue}"` : '"ไม่ได้เขียนคำใบ้ไว้ ลองทายเองดูนะ!"';
+            } else {
+                mainTitle.textContent = target.name;
+                clueBox.classList.add('hidden');
+            }
+
+            const hasWishText = Boolean(target && target.wishlist);
+            const hasWishPhoto = Boolean(target && target.wishlistPhoto);
+
+            if (hasWishText) {
+                wishText.textContent = `"${target.wishlist}"`;
+            } else if (hasWishPhoto) {
+                wishText.textContent = 'ดูตามรูปภาพด้านล่างได้เลย';
+            } else {
+                wishText.textContent = 'ไม่ได้ระบุ (เลือกซื้อให้ตามใจคนให้ได้เลย!)';
+            }
+
+            if (hasWishPhoto) {
+                photoImg.src = target.wishlistPhoto;
+                photoBox.classList.remove('hidden');
+            } else {
+                photoImg.src = '';
+                photoBox.classList.add('hidden');
+            }
+
+            document.getElementById('stepShowResult').classList.remove('hidden');
+            lucide.createIcons();
+
+            if (celebrate && typeof confetti === 'function') {
+                confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+            }
+        }
+
+        function downloadResultCardWithHtml2Canvas() {
+            const user = appState.participants.find(p => p.id === activeUserId);
+            const cardElement = document.getElementById('captureResultCard');
+            if (!user || !cardElement) return;
+
+            if (typeof html2canvas !== 'function') {
+                showToast('ระบบกำลังโหลดตัวสร้างรูปภาพ กรุณาลองอีกครั้งครับ', true);
+                return;
+            }
+
+            showToast('กำลังสร้างรูปภาพการ์ดผลจับฉลาก...');
+            html2canvas(cardElement, {
+                backgroundColor: '#FDFBF7',
+                scale: 2,
+                useCORS: true
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `ผลจับฉลาก_${user.name}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('บันทึกรูปภาพเก็บไว้ในมือถือเรียบร้อย!');
+            }).catch(() => {
+                showToast('ไม่สามารถบันทึกรูปภาพได้ กรุณาแคปหน้าจอแทนครับ', true);
+            });
+        }
+
+        // =========================================================================
+        // 7. ADMIN PANEL (รักษาความลับ 100%, บ้านตัวเลขไม่จำกัด, สุ่มจับคู่, Late Join, Log)
+        // =========================================================================
+        function unlockAdminView() {
+            const pin = document.getElementById('adminLoginPinInput').value.trim();
+            if (pin !== appState.adminPin) {
+                document.getElementById('adminLoginError').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('adminLoginError').classList.add('hidden');
+            isAdminUnlocked = true;
+            renderAdminView();
+        }
+
+        function renderAdminView() {
+            const loginBox = document.getElementById('adminLoginBox');
+            const dashBox = document.getElementById('adminDashboardContent');
+
+            if (!isAdminUnlocked) {
+                loginBox.classList.remove('hidden');
+                dashBox.classList.add('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            loginBox.classList.add('hidden');
+            dashBox.classList.remove('hidden');
+
+            const drawWrapper = document.getElementById('adminDrawAllWrapper');
+            const drawnBanner = document.getElementById('adminAlreadyDrawnBanner');
+            const lateJoinSub = document.getElementById('lateJoinSubtitle');
+
+            if (!appState.isDrawn) {
+                drawWrapper.classList.remove('hidden');
+                drawnBanner.classList.add('hidden');
+                lateJoinSub.textContent = 'เพิ่มรายชื่อสมาชิกใหม่เข้าห้องก่อนกดสุ่ม';
+            } else {
+                drawWrapper.classList.add('hidden');
+                drawnBanner.classList.remove('hidden');
+                lateJoinSub.textContent = 'สุ่มไปแล้วก็เพิ่มคนทีหลังได้ ระบบจะแทรกคู่ให้โดยไม่เปลี่ยนผลคนที่เปิดรายชื่อแล้ว';
+            }
+
+            const resetReqs = appState.participants.filter(p => p.pinResetRequested && !p.pinResetApproved);
+            const resetBox = document.getElementById('adminPinResetRequestsBox');
+            const resetList = document.getElementById('pinResetRequestsList');
+            if (resetReqs.length > 0) {
+                resetBox.classList.remove('hidden');
+                resetList.innerHTML = resetReqs.map(p => `
+                    <div class="bg-white p-3.5 rounded-2xl border border-amber-200 flex items-center justify-between gap-2">
+                        <span class="font-bold text-charcoal text-base">${escapeHtml(p.name)}</span>
+                        <button onclick="approvePinReset('${p.id}')"
+                            class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold">
+                            อนุมัติตั้งรหัสใหม่
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                resetBox.classList.add('hidden');
+            }
+
+            const groupList = document.getElementById('adminGroupManageList');
+            if (appState.participants.length === 0) {
+                groupList.innerHTML = '<p class="text-center text-slateText py-4 text-sm">ยังไม่มีรายชื่อสมาชิกในห้อง</p>';
+            } else {
+                groupList.innerHTML = appState.participants.map(p => {
+                    const houseNum = Number(p.houseNumber) || 0;
+                    const statusSub = appState.isDrawn
+                        ? (p.hasOpenedEnvelope
+                            ? '<span class="text-xs text-sage font-semibold">• เปิดรายชื่อแล้ว</span>'
+                            : '<span class="text-xs text-amber-600 font-semibold">• ยังไม่เปิดรายชื่อ</span>')
+                        : '';
+
+                    return `
+                        <div class="p-3.5 rounded-2xl bg-cream border border-stone-200 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-bold text-charcoal text-base truncate">${escapeHtml(p.name)}</p>
+                                ${statusSub}
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <div class="flex items-center gap-1.5 bg-white border border-stone-300 rounded-xl px-2.5 py-1.5">
+                                    <span class="text-xs font-bold text-slateText">บ้านที่</span>
+                                    <input type="number" min="0" max="999" value="${houseNum > 0 ? houseNum : ''}" placeholder="-"
+                                        onchange="updateParticipantHouseNumber('${p.id}', this.value)"
+                                        ${appState.isDrawn ? 'disabled' : ''}
+                                        class="w-12 text-center font-bold text-base text-charcoal bg-transparent focus:outline-none disabled:opacity-60">
+                                </div>
+                                <button onclick="confirmDropParticipant('${p.id}')" title="แจ้งไม่มา / ตัดสิทธิ์"
+                                    class="w-10 h-10 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center">
+                                    <i data-lucide="user-minus" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const logListEl = document.getElementById('adminSystemLogList');
+            if (appState.logs.length === 0) {
+                logListEl.innerHTML = '<p class="text-slateText text-center py-2">ยังไม่มีประวัติการทำงาน</p>';
+            } else {
+                logListEl.innerHTML = appState.logs.map(item => `
+                    <div class="flex items-start gap-2.5 border-b border-stone-200/70 pb-2 last:border-b-0 last:pb-0">
+                        <span class="px-2 py-0.5 rounded bg-sand text-charcoal font-semibold text-xs shrink-0 mt-0.5">${escapeHtml(item.time)}</span>
+                        <span class="text-charcoal leading-snug">${escapeHtml(item.text)}</span>
+                    </div>
+                `).join('');
+            }
+
+            lucide.createIcons();
+        }
+
+        function updateParticipantHouseNumber(userId, rawVal) {
+            if (appState.isDrawn) {
+                showToast('สุ่มจับฉลากไปแล้ว ไม่สามารถเปลี่ยนหมายเลขบ้านได้ครับ', true);
+                return;
+            }
+            const user = appState.participants.find(p => p.id === userId);
+            if (!user) return;
+            const parsed = parseInt(rawVal, 10);
+            user.houseNumber = (!isNaN(parsed) && parsed > 0) ? parsed : 0;
+            saveState();
+            showToast(user.houseNumber > 0
+                ? `กำหนด "${user.name}" อยู่บ้านที่ ${user.houseNumber}`
+                : `นำ "${user.name}" ออกจากกลุ่มบ้านแล้ว`);
+        }
+
+        function approvePinReset(userId) {
+            const user = appState.participants.find(p => p.id === userId);
+            if (!user) return;
+            user.pinResetApproved = true;
+            user.pinResetRequested = false;
+            appendSystemLog(`แอดมินอนุมัติรีเซ็ตรหัส PIN ให้ "${user.name}"`);
+            renderAdminView();
+            showToast(`อนุมัติให้ "${user.name}" ตั้งรหัสใหม่แล้ว`);
+        }
+
+        function solveConstrainedDerangement(participants, fixedMapping = {}) {
+            const n = participants.length;
+            if (n < 2) return null;
+
+            const fixedReceivers = new Set(Object.values(fixedMapping));
+            const unfixedGivers = participants.filter(p => !fixedMapping[p.id]);
+
+            const houseCounts = {};
+            participants.forEach(p => {
+                const h = Number(p.houseNumber) || 0;
+                if (h > 0) {
+                    houseCounts[h] = (houseCounts[h] || 0) + 1;
+                }
+            });
+            unfixedGivers.sort((a, b) => (houseCounts[Number(b.houseNumber) || 0] || 0) - (houseCounts[Number(a.houseNumber) || 0] || 0));
+
+            const usedReceivers = new Set(fixedReceivers);
+            const resultMapping = { ...fixedMapping };
+
+            function backtrack(idx) {
+                if (idx === unfixedGivers.length) return true;
+
+                const giver = unfixedGivers[idx];
+                const giverHouse = Number(giver.houseNumber) || 0;
+
+                const candidates = participants.filter(r => {
+                    if (usedReceivers.has(r.id)) return false;
+                    if (r.id === giver.id) return false;
+                    const receiverHouse = Number(r.houseNumber) || 0;
+                    if (giverHouse > 0 && giverHouse === receiverHouse) return false;
+                    return true;
+                });
+
+                for (let i = candidates.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+                }
+
+                for (const receiver of candidates) {
+                    usedReceivers.add(receiver.id);
+                    resultMapping[giver.id] = receiver.id;
+                    if (backtrack(idx + 1)) return true;
+                    usedReceivers.delete(receiver.id);
+                    delete resultMapping[giver.id];
+                }
+                return false;
+            }
+
+            return backtrack(0) ? resultMapping : null;
+        }
+
+        function executeDrawAllParticipants() {
+            if (appState.participants.length < 3) {
+                showToast('ต้องมีสมาชิกอย่างน้อย 3 คนจึงจะสุ่มจับฉลากได้ครับ', true);
+                return;
+            }
+
+            const mapping = solveConstrainedDerangement(appState.participants);
+            if (!mapping) {
+                showToast('จับคู่ไม่สำเร็จ! มีคนอยู่ "บ้านหมายเลขเดียวกัน" เยอะเกินไปจนจับข้ามบ้านไม่ได้ กรุณาลดจำนวนคนในบ้านนั้นลงครับ', true);
+                return;
+            }
+
+            appState.participants.forEach(p => {
+                p.targetId = mapping[p.id];
+                p.hasOpenedEnvelope = false;
+                if (p.revealMode === 'clue') {
+                    p.assignedMysteryPhrase = pickRandomMysteryPhrase();
+                }
+            });
+            appState.isDrawn = true;
+            appState.drawRoundCount += 1;
+
+            appendSystemLog(`แอดมินกดสุ่มจับฉลากรอบที่ ${appState.drawRoundCount} (สำเร็จ ${appState.participants.length} คน)`);
+            renderAdminView();
+            showToast('สุ่มจับฉลากสำเร็จ! สลับไปที่ "มุมมองครอบครัว" เพื่อเปิดรายชื่อได้เลย');
+        }
+
+        function toggleLateJoinClueField() {
+            const mode = document.getElementById('lateJoinModeSelect').value;
+            const clueInput = document.getElementById('lateJoinClueInput');
+            if (mode === 'clue') clueInput.classList.remove('hidden');
+            else clueInput.classList.add('hidden');
+        }
+
+        function addLateJoinParticipant() {
+            const name = document.getElementById('lateJoinNameInput').value.trim();
+            const pin = document.getElementById('lateJoinPinInput').value.trim() || '1111';
+            const rawHouse = parseInt(document.getElementById('lateJoinHouseInput').value, 10);
+            const houseNumber = (!isNaN(rawHouse) && rawHouse > 0) ? rawHouse : 0;
+            const revealMode = document.getElementById('lateJoinModeSelect').value;
+            const wishlist = document.getElementById('lateJoinWishlistInput').value.trim();
+            const wishlistPhoto = photoDrafts.lateJoin || '';
+            const clue = document.getElementById('lateJoinClueInput').value.trim();
+
+            if (!name) {
+                showToast('กรุณาพิมพ์ชื่อสมาชิกใหม่ก่อนครับ', true);
+                return;
+            }
+            if (!/^\d{4}$/.test(pin)) {
+                showToast('รหัส PIN ต้องเป็นตัวเลข 4 หลักครับ', true);
+                return;
+            }
+            if (revealMode === 'clue' && !clue) {
+                showToast('กรุณาใส่คำใบ้สำหรับสมาชิกแบบบอกใบ้ด้วยครับ', true);
+                return;
+            }
+            if (appState.participants.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+                showToast('มีชื่อนี้อยู่ในห้องแล้วครับ', true);
+                return;
+            }
+
+            const newMember = {
+                id: 'u_' + Date.now(),
+                name,
+                pin,
+                revealMode,
+                wishlist,
+                wishlistPhoto,
+                clue: revealMode === 'clue' ? clue : '',
+                assignedMysteryPhrase: revealMode === 'clue' ? pickRandomMysteryPhrase() : '',
+                houseNumber,
+                targetId: null,
+                hasOpenedEnvelope: false,
+                pinResetRequested: false,
+                pinResetApproved: false
+            };
+
+            if (!appState.isDrawn) {
+                appState.participants.push(newMember);
+                appendSystemLog(`แอดมินเพิ่มสมาชิก "${name}" เข้าสู่ห้อง`);
+            } else {
+                const lockedMapping = {};
+                appState.participants.forEach(p => {
+                    if (p.hasOpenedEnvelope && p.targetId) {
+                        lockedMapping[p.id] = p.targetId;
+                    }
+                });
+
+                const candidateList = [...appState.participants, newMember];
+                const newMapping = solveConstrainedDerangement(candidateList, lockedMapping);
+
+                if (!newMapping) {
+                    showToast('ไม่สามารถแทรกชื่อได้ เนื่องจากคนที่ยังไม่เปิดรายชื่อมีน้อยเกินไป หรือติดเงื่อนไขบ้านเดียวกันครับ', true);
+                    return;
+                }
+
+                appState.participants = candidateList;
+                appState.participants.forEach(p => {
+                    p.targetId = newMapping[p.id];
+                });
+                appendSystemLog(`เพิ่มสมาชิกทีหลัง "${name}" และเกลี่ยคู่ใหม่เรียบร้อย (ไม่กระทบคนที่เปิดรายชื่อแล้ว)`);
+            }
+
+            document.getElementById('lateJoinNameInput').value = '';
+            document.getElementById('lateJoinPinInput').value = '';
+            document.getElementById('lateJoinHouseInput').value = '';
+            document.getElementById('lateJoinWishlistInput').value = '';
+            document.getElementById('lateJoinClueInput').value = '';
+            document.getElementById('lateJoinModeSelect').value = 'name';
+            setPhotoDraftUI('lateJoin', '');
+            toggleLateJoinClueField();
+
+            renderAdminView();
+            showToast(`เพิ่ม "${name}" เข้าห้องเรียบร้อยแล้ว!`);
+        }
+
+        function confirmDropParticipant(userId) {
+            const targetUser = appState.participants.find(p => p.id === userId);
+            if (!targetUser) return;
+
+            document.getElementById('confirmModalTitle').textContent = `แจ้งไม่มา / ตัดสิทธิ์ "${targetUser.name}"?`;
+            document.getElementById('confirmModalDesc').textContent = !appState.isDrawn
+                ? 'รายชื่อนี้จะถูกลบออกจากห้อง'
+                : 'ระบบจะตัดสิทธิ์คนนี้ออก และสุ่มคู่ใหม่ให้เฉพาะ "คนที่จับได้คนนี้" โดยไม่กระทบผลของคนอื่นๆ';
+
+            document.getElementById('confirmModalYesBtn').onclick = () => {
+                executeDropParticipant(userId);
+                closeModal('confirmActionModal');
+            };
+            openModal('confirmActionModal');
+        }
+
+        function executeDropParticipant(droppedId) {
+            const droppedUser = appState.participants.find(p => p.id === droppedId);
+            if (!droppedUser) return;
+
+            if (appState.isDrawn) {
+                if (appState.participants.length <= 3) {
+                    showToast('เหลือสมาชิกน้อยเกินไป ไม่สามารถตัดสิทธิ์เพิ่มได้ครับ', true);
+                    return;
+                }
+
+                const remaining = appState.participants.filter(p => p.id !== droppedId);
+                const lockedMapping = {};
+                remaining.forEach(p => {
+                    if (p.targetId && p.targetId !== droppedId) {
+                        lockedMapping[p.id] = p.targetId;
+                    } else {
+                        p.hasOpenedEnvelope = false;
+                    }
+                });
+
+                const fixedMap = solveConstrainedDerangement(remaining, lockedMapping);
+                if (!fixedMap) {
+                    showToast('ไม่สามารถเกลี่ยคู่ใหม่ได้เนื่องจากติดเงื่อนไขบ้านเดียวกันครับ', true);
+                    return;
+                }
+
+                appState.participants = remaining;
+                appState.participants.forEach(p => {
+                    p.targetId = fixedMap[p.id];
+                });
+                appendSystemLog(`ตัดสิทธิ์ "${droppedUser.name}" (ไม่มางาน) และเกลี่ยคู่ใหม่ให้ผู้ที่เกี่ยวข้องเรียบร้อย`);
+            } else {
+                appState.participants = appState.participants.filter(p => p.id !== droppedId);
+                appendSystemLog(`ลบรายชื่อ "${droppedUser.name}" ออกจากห้อง`);
+            }
+
+            renderAdminView();
+            showToast(`ตัดสิทธิ์ "${droppedUser.name}" เรียบร้อยแล้ว`);
+        }
+
+        function confirmLoadDemoData() {
+            document.getElementById('confirmModalTitle').textContent = 'โหลดตัวอย่างแบบใบ้คำ 10 คน?';
+            document.getElementById('confirmModalDesc').textContent = 'ข้อมูลปัจจุบันจะถูกแทนที่ด้วยตัวอย่างแบบใบ้คำ 10 คน เพื่อทดสอบระบบ';
+            document.getElementById('confirmModalYesBtn').onclick = () => {
+                saveState(getInitialState(true));
+                closeModal('confirmActionModal');
+                renderAdminView();
+                showToast('โหลดตัวอย่างแบบใบ้คำ 10 คนเรียบร้อย');
+            };
+            openModal('confirmActionModal');
+        }
+
+        function confirmClearAllData() {
+            document.getElementById('confirmModalTitle').textContent = 'ล้างข้อมูลทั้งหมด (เริ่มห้องเปล่า 0 คน)?';
+            document.getElementById('confirmModalDesc').textContent = 'รายชื่อสมาชิกและประวัติทั้งหมดจะถูกลบออก เพื่อเริ่มต้นลงชื่อใหม่ตั้งแต่ 0 คน';
+            document.getElementById('confirmModalYesBtn').onclick = () => {
+                saveState(getInitialState(false));
+                closeModal('confirmActionModal');
+                renderAdminView();
+                showToast('ล้างข้อมูลเรียบร้อย เริ่มต้นห้องเปล่า 0 คนแล้ว');
+            };
+            openModal('confirmActionModal');
+        }
+
+        function copyFamilyLink() {
+            const shareText = `🎁 เชิญร่วมจับฉลากของขวัญครอบครัว!\nกดเข้าลิงก์เพื่อลงชื่อและเปิดรายชื่อของขวัญได้เลย:\n${window.location.href}`;
+            const ta = document.createElement('textarea');
+            ta.value = shareText;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('ก๊อปปี้ข้อความและลิงก์ห้องแล้ว! นำไปวางในกลุ่ม LINE ได้เลย');
+            } catch (e) {
+                showToast('ก๊อปปี้ลิงก์ห้องเรียบร้อย');
+            }
+            document.body.removeChild(ta);
+        }
+
+        // เริ่มต้นแสดงหน้ามุมมองครอบครัว
+        renderGuestView();
+    </script>
+</body>
+</html>
