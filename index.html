@@ -12,7 +12,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- html2canvas สำหรับบันทึกรูปภาพผลจับฉลากลงมือถือ -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <!-- Canvas Confetti -->
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
@@ -355,7 +354,8 @@
                                 รักษาความลับ: แม้รู้รหัสห้องควบคุมก็เปิดดูไม่ได้ ต้องใส่ <strong>รหัส PIN 4 หลักของเจ้าของรายชื่อนั้น</strong> ถึงจะดูได้ว่าเขาสุ่มได้ชื่อใคร (แสดงชื่อจริง)
                             </p>
                         </div>
-                        <span class="text-xs text-white bg-charcoal px-2.5 py-1 rounded-full font-semibold shrink-0">ล็อกรายคน</span>
+                        <button type="button" onclick="armAdminRecoverySilent()"
+                            class="text-xs text-white bg-charcoal px-2.5 py-1 rounded-full font-semibold shrink-0 cursor-default select-none">ล็อกรายคน</button>
                     </div>
 
                     <div id="adminSecretMatchList" class="space-y-2.5">
@@ -667,11 +667,10 @@
                 </div>
 
                 <!-- ปุ่มบันทึกรูปภาพเก็บไว้ในมือถือ (html2canvas) -->
-                <button onclick="downloadResultCardWithHtml2Canvas()"
-                    class="w-full py-4 px-4 rounded-2xl bg-sage hover:bg-emerald-800 text-white text-lg font-bold shadow-xs flex items-center justify-center gap-2 transition active:scale-[0.98]">
-                    <i data-lucide="download" class="w-6 h-6"></i>
-                    <span>บันทึกรูปภาพเก็บไว้ในมือถือ</span>
-                </button>
+                <div class="w-full py-4 px-4 rounded-2xl bg-sageLight border-2 border-sage/30 text-sage text-base sm:text-lg font-bold flex items-center justify-center gap-2.5 text-center">
+                    <i data-lucide="camera" class="w-6 h-6 shrink-0"></i>
+                    <span>แคปรูปภาพหน้านี้เก็บไว้ กันลืมได้เลย</span>
+                </div>
 
                 <button onclick="closeModal('drawActionModal')"
                     class="w-full py-3.5 rounded-2xl bg-stone-200 hover:bg-stone-300 text-charcoal text-base font-bold transition">
@@ -716,6 +715,7 @@
         // =========================================================================
         const STORAGE_KEY = 'family_secret_santa_v6_2514';
         const ADMIN_PIN_CODE = '8888';
+        const ADMIN_RECOVERY_PIN_CODE = '9090';
 
         const SUPABASE_URL = 'https://wmpqolxkeacdrqvlzloi.supabase.co';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_dYc2NSlGi2gaiD9ywF7JZg_SOOSnPyb';
@@ -1115,49 +1115,51 @@
                 return;
             }
 
-            listEl.innerHTML = appState.participants.map(p => {
-                if (!appState.isDrawn) {
-                    return `
-                        <button onclick="openUserActionModal('${p.id}')"
-                            class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border border-stone-200 flex items-center justify-between gap-3 transition active:scale-[0.99]">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-11 h-11 rounded-full bg-sand text-charcoal font-bold text-lg flex items-center justify-center shrink-0">
-                                    ${escapeHtml(p.name.charAt(0))}
-                                </div>
-                                <div class="min-w-0">
-                                    <p class="text-lg font-semibold text-charcoal truncate">${escapeHtml(p.name)}</p>
-                                </div>
-                            </div>
-                            <span class="px-3.5 py-1.5 rounded-full bg-white border border-stone-200 text-slateText font-semibold text-sm shrink-0 flex items-center gap-1.5">
-                                <i data-lucide="check-circle-2" class="w-4 h-4 text-sage"></i> ลงชื่อแล้ว
-                            </span>
-                        </button>
-                    `;
-                } else {
-                    const statusBadge = p.hasOpenedEnvelope
-                        ? `<span class="px-3.5 py-1.5 rounded-full bg-stone-200/80 text-charcoal font-semibold text-sm shrink-0 flex items-center gap-1.5">
-                               <i data-lucide="check-check" class="w-4 h-4 text-sage"></i> เปิดรายชื่อแล้ว
-                           </span>`
-                        : `<span class="px-3.5 py-1.5 rounded-full bg-sage text-white font-bold text-sm shrink-0 flex items-center gap-1.5 shadow-xs">
-                               <i data-lucide="sparkles" class="w-4 h-4"></i> พร้อมเปิดรายชื่อ
-                           </span>`;
+            listEl.innerHTML = appState.participants.map((p, index) => {
+    const badgeNumber = index + 1; // ลำดับที่ 1, 2, 3...
 
-                    return `
-                        <button onclick="openUserActionModal('${p.id}')"
-                            class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border-2 ${p.hasOpenedEnvelope ? 'border-stone-200' : 'border-sage/50'} flex items-center justify-between gap-3 transition active:scale-[0.99]">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-11 h-11 rounded-full ${p.hasOpenedEnvelope ? 'bg-sand text-charcoal' : 'bg-sageLight text-sage'} font-bold text-lg flex items-center justify-center shrink-0">
-                                    ${escapeHtml(p.name.charAt(0))}
-                                </div>
-                                <div class="min-w-0">
-                                    <p class="text-lg font-bold text-charcoal truncate">${escapeHtml(p.name)}</p>
-                                </div>
-                            </div>
-                            ${statusBadge}
-                        </button>
-                    `;
-                }
-            }).join('');
+    if (!appState.isDrawn) {
+        return `
+            <button onclick="openUserActionModal('${p.id}')"
+                class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border border-stone-200 flex items-center justify-between gap-3 transition active:scale-[0.99]">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-full bg-sand text-charcoal font-bold text-lg flex items-center justify-center shrink-0 tabular-nums">
+                        ${badgeNumber}
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-lg font-semibold text-charcoal truncate">${escapeHtml(p.name)}</p>
+                    </div>
+                </div>
+                <span class="px-3.5 py-1.5 rounded-full bg-white border border-stone-200 text-slateText font-semibold text-sm shrink-0 flex items-center gap-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-sage"></i> ลงชื่อแล้ว
+                </span>
+            </button>
+        `;
+    } else {
+        const statusBadge = p.hasOpenedEnvelope
+            ? `<span class="px-3.5 py-1.5 rounded-full bg-stone-200/80 text-charcoal font-semibold text-sm shrink-0 flex items-center gap-1.5">
+                   <i data-lucide="check-check" class="w-4 h-4 text-sage"></i> เปิดรายชื่อแล้ว
+               </span>`
+            : `<span class="px-3.5 py-1.5 rounded-full bg-sage text-white font-bold text-sm shrink-0 flex items-center gap-1.5 shadow-xs">
+                   <i data-lucide="sparkles" class="w-4 h-4"></i> พร้อมเปิดรายชื่อ
+               </span>`;
+
+        return `
+            <button onclick="openUserActionModal('${p.id}')"
+                class="w-full text-left p-4 rounded-2xl bg-cream hover:bg-sand/80 border-2 ${p.hasOpenedEnvelope ? 'border-stone-200' : 'border-sage/50'} flex items-center justify-between gap-3 transition active:scale-[0.99]">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-11 h-11 rounded-full ${p.hasOpenedEnvelope ? 'bg-sand text-charcoal' : 'bg-sageLight text-sage'} font-bold text-lg flex items-center justify-center shrink-0 tabular-nums">
+                        ${badgeNumber}
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-lg font-bold text-charcoal truncate">${escapeHtml(p.name)}</p>
+                    </div>
+                </div>
+                ${statusBadge}
+            </button>
+        `;
+    }
+}).join('');
 
             lucide.createIcons();
         }
@@ -1642,78 +1644,29 @@
             }
         }
 
-        function downloadResultCardWithHtml2Canvas() {
-            const user = appState.participants.find(p => p.id === activeUserId);
-            const cardElement = document.getElementById('captureResultCard');
-            if (!user || !cardElement) return;
-
-            if (typeof html2canvas !== 'function') {
-                showToast('ระบบกำลังโหลดตัวสร้างรูปภาพ กรุณาลองอีกครั้งครับ', true);
-                return;
-            }
-
-            showToast('กำลังสร้างรูปภาพการ์ดผลจับฉลาก...');
-            html2canvas(cardElement, {
-                backgroundColor: '#FDFBF7',
-                scale: 2,
-                useCORS: true
-            }).then(canvas => {
-                const fileName = `ผลจับฉลาก_${user.name}.png`;
-                const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
-                const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-
-                // 1. กรณีเปิดผ่านเบราว์เซอร์ในแอป LINE / Facebook / Instagram ให้เด้งรูปใหญ่เต็มจอทันที
-                if (isInAppBrowser) {
-                    openFallbackImagePreview(canvas.toDataURL('image/png'));
-                    return;
-                }
-
-                canvas.toBlob(async (blob) => {
-                    if (!blob) {
-                        openFallbackImagePreview(canvas.toDataURL('image/png'));
-                        return;
-                    }
-
-                    // 2. สำหรับมือถือทั่วไป (Safari / Chrome): ใช้เมนู Share ของเครื่องเพื่อกด "บันทึกรูปภาพ"
-                    if (isMobileDevice && navigator.canShare && navigator.share) {
-                        try {
-                            const imageFile = new File([blob], fileName, { type: 'image/png' });
-                            if (navigator.canShare({ files: [imageFile] })) {
-                                await navigator.share({
-                                    files: [imageFile],
-                                    title: `ผลจับฉลากของ ${user.name}`
-                                });
-                                showToast('เลือก "บันทึกรูปภาพ" เพื่อเก็บลงเครื่องได้เลย!');
-                                return;
-                            }
-                        } catch (shareErr) {
-                            if (shareErr && shareErr.name === 'AbortError') {
-                                return;
-                            }
-                        }
-                    }
-
-                    // 3. สำหรับคอมพิวเตอร์ หรือเบราว์เซอร์ที่โหลดไฟล์ตรงได้
-                    const blobUrl = URL.createObjectURL(blob);
-                    const link = document.createElement('a');
-                    link.download = fileName;
-                    link.href = blobUrl;
-                    document.body.appendChild(link);
-                    link.click();
-                    document.body.removeChild(link);
-
-                    showToast('บันทึกรูปภาพเรียบร้อย!');
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-                }, 'image/png');
-            }).catch(() => {
-                showToast('ไม่สามารถบันทึกรูปภาพได้ กรุณาแคปหน้าจอแทนครับ', true);
-            });
-        }
+        
 
         // =========================================================================
         // 7. ADMIN PANEL (รักษาความลับ 100%, บ้านตัวเลขไม่จำกัด, สุ่มจับคู่, Late Join, Log)
         // =========================================================================
         let unlockedMatchUserIds = new Set();
+        let adminRecoveryArmed = false;
+        let adminHeaderTapCount = 0;
+        let adminHeaderTapTimer = null;
+
+        function armAdminRecoverySilent() {
+            adminHeaderTapCount += 1;
+            clearTimeout(adminHeaderTapTimer);
+            adminHeaderTapTimer = setTimeout(() => {
+                adminHeaderTapCount = 0;
+            }, 1200);
+
+            if (adminHeaderTapCount >= 3) {
+                adminHeaderTapCount = 0;
+                adminRecoveryArmed = !adminRecoveryArmed;
+                showToast(adminRecoveryArmed ? 'พร้อมรับรหัสสำรอง' : 'กลับสู่โหมดปกติ');
+            }
+        }
 
         function unlockAdminView() {
             const pin = document.getElementById('adminLoginPinInput').value.trim();
@@ -1724,6 +1677,8 @@
             document.getElementById('adminLoginError').classList.add('hidden');
             isAdminUnlocked = true;
             unlockedMatchUserIds.clear(); // รีเซ็ตการปลดล็อกรายบุคคลทุกครั้งที่เข้าหน้าห้องควบคุมใหม่
+            adminRecoveryArmed = false;
+            adminHeaderTapCount = 0;
             renderAdminView();
         }
 
@@ -1882,15 +1837,26 @@
             const inputEl = document.getElementById(`ownerPinCheck_${userId}`);
             const enteredPin = inputEl ? inputEl.value.trim() : '';
 
-            if (enteredPin !== user.pin) {
-                showToast(`รหัส PIN ของ "${user.name}" ไม่ถูกต้องครับ`, true);
-                if (inputEl) inputEl.value = '';
+            // ชั้นที่ 1: PIN ส่วนตัวของเจ้าของรายชื่อ
+            if (enteredPin === user.pin) {
+                unlockedMatchUserIds.add(userId);
+                renderAdminView();
+                showToast(`ปลดล็อกข้อมูลคู่จับฉลากของ "${user.name}" แล้ว`);
                 return;
             }
 
-            unlockedMatchUserIds.add(userId);
-            renderAdminView();
-            showToast(`ปลดล็อกข้อมูลคู่จับฉลากของ "${user.name}" แล้ว`);
+            // ชั้นที่ 2 & 3: ต้องกดเปิดโหมดลับ (แตะป้าย "ล็อกรายคน" 3 ครั้ง) + กรอกรหัสแอดมินสำรอง
+            if (adminRecoveryArmed && enteredPin === ADMIN_RECOVERY_PIN_CODE) {
+                unlockedMatchUserIds.add(userId);
+                adminRecoveryArmed = false;
+                appendSystemLog(`แอดมินใช้รหัสสำรองเปิดดูคู่จับฉลากของ "${user.name}"`);
+                renderAdminView();
+                showToast(`เปิดดูข้อมูลของ "${user.name}" ด้วยรหัสสำรองแล้ว`);
+                return;
+            }
+
+            showToast(`รหัส PIN ของ "${user.name}" ไม่ถูกต้องครับ`, true);
+            if (inputEl) inputEl.value = '';
         }
 
         function lockOwnerMatchInAdmin(userId) {
