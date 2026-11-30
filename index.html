@@ -724,20 +724,20 @@
 
         // ชุดคำสุ่มแทน "ซานต้าปริศนา" สำหรับคนที่เลือกโหมดอยากบอกใบ้
         const MYSTERY_PHRASES = [
-            'ใครหว่า...? ลองเดาดู',
-            'เดาซิ... ใครเอ่ย?',
-            'ลองทายดูซิว่าใคร?',
-            'เอ๊ะ... ใครกันนะ?',
-            'คนนี้อยากให้ทาย',
-            'ตัวลับประจำรอบนี้',
-            'คนนี้แหละ... ลองสืบดู!',
-            'นี่มันชื่อ... ใครกันนะ!'
+            'นี่มัน!? . . .ใครหว่า?',
+            'เดาซิ . . . ใครเอ่ย?',
+            'ลองทายดูซิ ว่าใคร?',
+            'เอ๊ะ . . . ใครกันนะ?',
+            'คนนี้ . . . คือใครกัน ',
+            '. . . คงต้องหาแล้วล่ะ!?',
+            'คนนี้คือ . . . ใครกันล่ะ?!',
+            'นี่มันชื่อ . . . ใครกันนะ!'
         ];
 
         // ชุดคำสุ่มเมื่อคนลงชื่อไม่ได้กรอก "ของขวัญที่อยากได้" (เติมคำแปลกๆ เพิ่มได้เลย!)
         const RANDOM_WISHLIST_PHRASES = [
-            'ไม่ได้ระบุไว้ . . . ตามใจได้เลย!~',
-            'ไม่ได้ระบุไว้ . . . ลำบากแล้วสิ งานนี้!?',
+            'ไม่ได้ระบุไว้ . . . ตามใจได้เลย~',
+            'ไม่ได้ระบุไว้ . . . งานนี้ ลำบากแล้วสิ!?',
             'ไม่ได้ระบุไว้ . . . ปล่อยให้เป็นเรื่องของโชคชะตา',
             'ไม่ได้ระบุไว้ . . . ทำไมกันนะ!?',
             'ไม่ได้ระบุไว้ . . . แย่แล้วสิ!?'
@@ -1658,11 +1658,54 @@
                 scale: 2,
                 useCORS: true
             }).then(canvas => {
-                const link = document.createElement('a');
-                link.download = `ผลจับฉลาก_${user.name}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
-                showToast('บันทึกรูปภาพเก็บไว้ในมือถือเรียบร้อย!');
+                const fileName = `ผลจับฉลาก_${user.name}.png`;
+                const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+                canvas.toBlob(async (blob) => {
+                    if (!blob) {
+                        showToast('ไม่สามารถสร้างไฟล์รูปภาพได้ กรุณาแคปหน้าจอแทนครับ', true);
+                        return;
+                    }
+
+                    // 1. สำหรับมือถือ: ใช้เมนู Share ของเครื่องเพื่อกด "บันทึกรูปภาพ" ลงแกลเลอรีได้ชัวร์ (แก้ปัญหา iOS และ LINE)
+                    if (isMobileDevice && navigator.canShare && navigator.share) {
+                        try {
+                            const imageFile = new File([blob], fileName, { type: 'image/png' });
+                            if (navigator.canShare({ files: [imageFile] })) {
+                                await navigator.share({
+                                    files: [imageFile],
+                                    title: `ผลจับฉลากของ ${user.name}`
+                                });
+                                showToast('เลือก "บันทึกรูปภาพ" เพื่อเก็บลงเครื่องได้เลย!');
+                                return;
+                            }
+                        } catch (shareErr) {
+                            // หากผู้ใช้กดปิดหน้าต่างแชร์เอง ให้หยุดการทำงานโดยไม่แจ้ง Error
+                            if (shareErr && shareErr.name === 'AbortError') {
+                                return;
+                            }
+                        }
+                    }
+
+                    // 2. สำหรับคอมพิวเตอร์ หรือเบราว์เซอร์ที่โหลดไฟล์ตรงได้
+                    const blobUrl = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.download = fileName;
+                    link.href = blobUrl;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+
+                    // 3. กรณีเปิดผ่านเบราว์เซอร์ในแอป LINE (In-App Browser) ที่บล็อกการดาวน์โหลดไฟล์
+                    const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
+                    if (isInAppBrowser) {
+                        openFallbackImagePreview(canvas.toDataURL('image/png'));
+                    } else {
+                        showToast('บันทึกรูปภาพเรียบร้อย!');
+                    }
+
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+                }, 'image/png');
             }).catch(() => {
                 showToast('ไม่สามารถบันทึกรูปภาพได้ กรุณาแคปหน้าจอแทนครับ', true);
             });
