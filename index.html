@@ -1659,15 +1659,22 @@
                 useCORS: true
             }).then(canvas => {
                 const fileName = `ผลจับฉลาก_${user.name}.png`;
+                const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
                 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+
+                // 1. กรณีเปิดผ่านเบราว์เซอร์ในแอป LINE / Facebook / Instagram ให้เด้งรูปใหญ่เต็มจอทันที
+                if (isInAppBrowser) {
+                    openFallbackImagePreview(canvas.toDataURL('image/png'));
+                    return;
+                }
 
                 canvas.toBlob(async (blob) => {
                     if (!blob) {
-                        showToast('ไม่สามารถสร้างไฟล์รูปภาพได้ กรุณาแคปหน้าจอแทนครับ', true);
+                        openFallbackImagePreview(canvas.toDataURL('image/png'));
                         return;
                     }
 
-                    // 1. สำหรับมือถือ: ใช้เมนู Share ของเครื่องเพื่อกด "บันทึกรูปภาพ" ลงแกลเลอรีได้ชัวร์ (แก้ปัญหา iOS และ LINE)
+                    // 2. สำหรับมือถือทั่วไป (Safari / Chrome): ใช้เมนู Share ของเครื่องเพื่อกด "บันทึกรูปภาพ"
                     if (isMobileDevice && navigator.canShare && navigator.share) {
                         try {
                             const imageFile = new File([blob], fileName, { type: 'image/png' });
@@ -1680,14 +1687,13 @@
                                 return;
                             }
                         } catch (shareErr) {
-                            // หากผู้ใช้กดปิดหน้าต่างแชร์เอง ให้หยุดการทำงานโดยไม่แจ้ง Error
                             if (shareErr && shareErr.name === 'AbortError') {
                                 return;
                             }
                         }
                     }
 
-                    // 2. สำหรับคอมพิวเตอร์ หรือเบราว์เซอร์ที่โหลดไฟล์ตรงได้
+                    // 3. สำหรับคอมพิวเตอร์ หรือเบราว์เซอร์ที่โหลดไฟล์ตรงได้
                     const blobUrl = URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.download = fileName;
@@ -1696,14 +1702,7 @@
                     link.click();
                     document.body.removeChild(link);
 
-                    // 3. กรณีเปิดผ่านเบราว์เซอร์ในแอป LINE (In-App Browser) ที่บล็อกการดาวน์โหลดไฟล์
-                    const isInAppBrowser = /Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
-                    if (isInAppBrowser) {
-                        openFallbackImagePreview(canvas.toDataURL('image/png'));
-                    } else {
-                        showToast('บันทึกรูปภาพเรียบร้อย!');
-                    }
-
+                    showToast('บันทึกรูปภาพเรียบร้อย!');
                     setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
                 }, 'image/png');
             }).catch(() => {
