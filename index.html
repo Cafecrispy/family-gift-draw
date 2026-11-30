@@ -215,7 +215,7 @@
 
                     <!-- ปุ่มสุ่มจับฉลากให้ทุกคน -->
                     <div id="adminDrawAllWrapper" class="pt-1">
-                        <button onclick="executeDrawAllParticipants()"
+                        <button onclick="openConfirmDrawPinModal()"
                             class="w-full py-4 px-4 rounded-2xl bg-sage hover:bg-emerald-800 text-white font-bold text-lg shadow-xs flex items-center justify-center gap-2 transition active:scale-[0.99]">
                             <i data-lucide="shuffle" class="w-6 h-6"></i>
                             <span>สุ่มจับฉลากให้ทุกคน</span>
@@ -698,6 +698,40 @@
                 <button id="confirmModalYesBtn"
                     class="py-3.5 rounded-2xl bg-red-600 text-white font-bold text-base">
                     ยืนยัน
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: ยืนยันรหัส PIN ก่อนสุ่มจับฉลากให้ทุกคน -->
+    <div id="confirmDrawPinModal" class="fixed inset-0 z-50 hidden bg-charcoal/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-5 text-center fade-in">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-sageLight text-sage flex items-center justify-center">
+                <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </div>
+            <div>
+                <h3 class="text-xl font-bold text-charcoal">ยืนยันรหัสก่อนสุ่มจับฉลาก</h3>
+                <p class="text-sm text-slateText mt-1.5 leading-relaxed">
+                    กรุณาใส่รหัส PIN 4 หลักเพื่อเริ่มสุ่มจับคู่ให้ทุกคน (กันกดพลาด)
+                </p>
+            </div>
+
+            <input type="tel" maxlength="4" id="inputConfirmDrawPin" placeholder="• • • •"
+                onkeydown="if(event.key==='Enter') confirmDrawWithPin()"
+                class="w-44 mx-auto block text-center text-3xl font-bold tracking-[0.4em] py-3.5 rounded-2xl bg-cream border-2 border-stone-300 focus:outline-none focus:border-sage">
+
+            <p id="confirmDrawPinError" class="text-sm text-red-600 font-semibold hidden">
+                รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่ครับ
+            </p>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+                <button onclick="closeModal('confirmDrawPinModal')"
+                    class="py-3.5 rounded-2xl bg-stone-200 text-charcoal font-bold text-base">
+                    ยกเลิก
+                </button>
+                <button onclick="confirmDrawWithPin()"
+                    class="py-3.5 rounded-2xl bg-sage hover:bg-emerald-800 text-white font-bold text-base">
+                    ยืนยันและสุ่ม
                 </button>
             </div>
         </div>
@@ -1644,8 +1678,6 @@
             }
         }
 
-        
-
         // =========================================================================
         // 7. ADMIN PANEL (รักษาความลับ 100%, บ้านตัวเลขไม่จำกัด, สุ่มจับคู่, Late Join, Log)
         // =========================================================================
@@ -1938,6 +1970,31 @@
             }
 
             return backtrack(0) ? resultMapping : null;
+        }
+
+        function openConfirmDrawPinModal() {
+            if (appState.participants.length < 3) {
+                showToast('ต้องมีสมาชิกอย่างน้อย 3 คนจึงจะสุ่มจับฉลากได้ครับ', true);
+                return;
+            }
+            document.getElementById('inputConfirmDrawPin').value = '';
+            document.getElementById('confirmDrawPinError').classList.add('hidden');
+            openModal('confirmDrawPinModal');
+            setTimeout(() => {
+                const input = document.getElementById('inputConfirmDrawPin');
+                if (input) input.focus();
+            }, 80);
+        }
+
+        function confirmDrawWithPin() {
+            const enteredPin = document.getElementById('inputConfirmDrawPin').value.trim();
+            if (enteredPin !== ADMIN_PIN_CODE) {
+                document.getElementById('confirmDrawPinError').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('confirmDrawPinError').classList.add('hidden');
+            closeModal('confirmDrawPinModal');
+            executeDrawAllParticipants();
         }
 
         function executeDrawAllParticipants() {
